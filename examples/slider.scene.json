@@ -1,0 +1,138 @@
+{
+  "schema": "workshop-scene/1",
+  "id": "sample-latch-r1",
+  "title": "Sliding Latch",
+  "revision": "r1",
+  "question": "Does the catch clear the guide rib at 18 mm stroke?",
+  "units": "mm",
+  "parts": [
+    {
+      "id": "base",
+      "label": "Guide housing",
+      "role": "Fixed guide body",
+      "color": "#51697c",
+      "boxes": [
+        [
+          0,
+          -20,
+          0,
+          80,
+          20,
+          12
+        ]
+      ],
+      "motion": null
+    },
+    {
+      "id": "slider",
+      "label": "Sliding carriage",
+      "role": "Moves 0..18 mm along +X",
+      "color": "#1f8f82",
+      "boxes": [
+        [
+          10,
+          -14,
+          12,
+          46,
+          14,
+          26
+        ]
+      ],
+      "motion": {
+        "kind": "translate",
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "min": 0,
+        "max": 18
+      },
+      "explode": [
+        0,
+        0,
+        16
+      ]
+    },
+    {
+      "id": "lever",
+      "label": "Pivot latch",
+      "role": "Rides on slider and swings 25 deg",
+      "color": "#d97706",
+      "parent": "slider",
+      "shapes": [
+        {
+          "kind": "cylinder",
+          "center": [
+            40,
+            0,
+            26
+          ],
+          "radius": 4,
+          "height": 12,
+          "axis": "z",
+          "segments": 12
+        }
+      ],
+      "motion": {
+        "kind": "rotate",
+        "pivot": [
+          40,
+          0,
+          26
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "minDeg": 0,
+        "maxDeg": 25
+      }
+    }
+  ],
+  "motion": {
+    "label": "Stroke",
+    "unit": "mm",
+    "min": 0,
+    "max": 18,
+    "default": 18,
+    "cycle_s": 2.5
+  },
+  "checks": [
+    {
+      "label": "Running clearance",
+      "value": "Not measured",
+      "status": "unknown",
+      "note": "Measure the gap over the full stroke."
+    }
+  ],
+  "forces": [
+    {
+      "label": "Push 2 N",
+      "origin": [
+        46,
+        0,
+        19
+      ],
+      "vector": [
+        15,
+        0,
+        0
+      ],
+      "attachTo": "slider"
+    }
+  ],
+  "markers": [
+    {
+      "label": "Contact",
+      "pos": [
+        40,
+        0,
+        26
+      ],
+      "plumbToZ": 0,
+      "attachTo": "lever"
+    }
+  ]
+}

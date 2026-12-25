@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "type": "caddy-comparison",
+  "a": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "forward",
+      "part": "support",
+      "labels": true,
+      "state": "at-stop",
+      "question": "What does supporting the entire span change at 2 N?",
+      "case_sha256": "b018f39baec3492cf405dc2156c84960664e000933f82c340d596f7a5c559f04",
+      "sample": 41,
+      "reach_mm": 110,
+      "shelf_mm": 175
+    },
+    "verdict": "compare",
+    "reason": "Positive reserve at this pull. Check installed access and support.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 175,
+    "reserve_nmm": 84.39284999999991,
+    "force_n": 2,
+    "run_sha256": "5efa40a699900d86cacae6b3e0dc6f8ecb862369237b1b44434e628eec1afa5c",
+    "decision_sha256": "bca72e335beff7fffec1418f8ead4fbfcd7f3e276fc369e819625804b94bf452"
+  },
+  "b": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "forward",
+      "part": "support",
+      "labels": true,
+      "state": "at-stop",
+      "question": "Will the forward support still work at a 3 N stop load?",
+      "case_sha256": "a7908c3edf14be49c9774cccd6c68bc861e4ab866ee139c9bf6265c644e9ff6b",
+      "sample": 62,
+      "reach_mm": 110,
+      "shelf_mm": 175
+    },
+    "verdict": "reject",
+    "reason": "The rear foot is at or beyond lift. A fall is not simulated.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 175,
+    "reserve_nmm": -15.607150000000118,
+    "force_n": 3,
+    "run_sha256": "96d280000f8e334eda3159f14660ece20e139f82740e6c99984757f0520d0764",
+    "decision_sha256": "ea9a8f82613fd16c757263582bb53e0dbc12734ede7ecb5b031dd87e5573cecd"
+  },
+  "sameRun": false,
+  "sameDecisionSet": false,
+  "sameVerdict": false,
+  "notes": [
+    {
+      "choice": "open",
+      "note": "Check the maximum pull and its height. A 3 N pull at 100 mm uses 100 N·mm more reserve than 2 N. The 175 mm foot span alone does not resolve rear-foot lift."
+    }
+  ]
+}

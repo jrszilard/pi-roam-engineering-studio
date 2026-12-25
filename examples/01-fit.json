@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "type": "caddy-comparison",
+  "a": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "short",
+      "part": "tray",
+      "labels": true,
+      "state": "at-stop",
+      "question": "Can an earlier stop satisfy the installed opening?",
+      "case_sha256": "53334f6be706074489cf567eb4ac22030ac4a8ecfa0cad273a3e756d1c4e4300",
+      "sample": 41,
+      "reach_mm": 110,
+      "shelf_mm": 160
+    },
+    "verdict": "reject",
+    "reason": "Stable, but 80 mm travel cannot deliver 110 mm of reach.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 80,
+    "span_mm": 160,
+    "reserve_nmm": 113.81279999999991,
+    "force_n": 2,
+    "run_sha256": "5efa40a699900d86cacae6b3e0dc6f8ecb862369237b1b44434e628eec1afa5c",
+    "decision_sha256": "983009faa1d27c5ec949d97df895be7c29c736f4b79d46ecbf25a103237b3bc4"
+  },
+  "b": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "forward",
+      "part": "support",
+      "labels": true,
+      "state": "at-stop",
+      "question": "Is there enough shelf under the forward foot?",
+      "case_sha256": "ff03b4a6594bb1c6123938259a0881707974db8a926c40d0960fcdc6d9fe14d5",
+      "sample": 41,
+      "reach_mm": 110,
+      "shelf_mm": 160
+    },
+    "verdict": "reject",
+    "reason": "The front foot needs 175 mm of shelf, not 160 mm.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 175,
+    "reserve_nmm": 84.39284999999991,
+    "force_n": 2,
+    "run_sha256": "5efa40a699900d86cacae6b3e0dc6f8ecb862369237b1b44434e628eec1afa5c",
+    "decision_sha256": "983009faa1d27c5ec949d97df895be7c29c736f4b79d46ecbf25a103237b3bc4"
+  },
+  "sameRun": true,
+  "sameDecisionSet": true,
+  "sameVerdict": true,
+  "notes": [
+    {
+      "choice": "open",
+      "note": "Neither meets the installed requirement. The short stop is 30 mm short of the opening. The forward foot needs 15 mm more shelf depth. Check usable depth from the rear foot before changing the design."
+    }
+  ]
+}

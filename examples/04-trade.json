@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "type": "caddy-comparison",
+  "a": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "short",
+      "part": "tray",
+      "labels": true,
+      "state": "at-stop",
+      "question": "If 80 mm is genuinely enough, which stop still has reserve at 3 N?",
+      "case_sha256": "4133a56880172d3e45c1522022e1dc19a3645057e57cae21950b6f5b25a3c151",
+      "sample": 62,
+      "reach_mm": 80,
+      "shelf_mm": 175
+    },
+    "verdict": "compare",
+    "reason": "Positive reserve at this pull. Check installed access and support.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 80,
+    "span_mm": 160,
+    "reserve_nmm": 13.81279999999988,
+    "force_n": 3,
+    "run_sha256": "96d280000f8e334eda3159f14660ece20e139f82740e6c99984757f0520d0764",
+    "decision_sha256": "d5d66aa3ba994c7967f908df8df433f6f77179cb71d5908ad33717966064bf2d"
+  },
+  "b": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "forward",
+      "part": "tray",
+      "labels": true,
+      "state": "at-stop",
+      "question": "What do we give up by keeping 110 mm of travel at 3 N?",
+      "case_sha256": "9b052b387eb08b2c737b95891e0fcfc1142528576e215d83b80083883818e11f",
+      "sample": 62,
+      "reach_mm": 80,
+      "shelf_mm": 175
+    },
+    "verdict": "reject",
+    "reason": "The rear foot is at or beyond lift. A fall is not simulated.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 175,
+    "reserve_nmm": -15.607150000000118,
+    "force_n": 3,
+    "run_sha256": "96d280000f8e334eda3159f14660ece20e139f82740e6c99984757f0520d0764",
+    "decision_sha256": "d5d66aa3ba994c7967f908df8df433f6f77179cb71d5908ad33717966064bf2d"
+  },
+  "sameRun": true,
+  "sameDecisionSet": true,
+  "sameVerdict": false,
+  "notes": [
+    {
+      "choice": "left",
+      "note": "Explore the earlier stop only if 80 mm really gives enough access. At 3 N it has positive reserve. The longer travel moves the loaded tray farther forward. A mandatory 110 mm opening would rule the short stop out."
+    }
+  ]
+}

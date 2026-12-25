@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "type": "caddy-comparison",
+  "a": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "full",
+      "part": "support",
+      "labels": true,
+      "state": "at-stop",
+      "question": "Does a deep shelf alone save the original foot position?",
+      "case_sha256": "d600c8f8cea7d7fe77d621807fdc2673edea91b2d6bcb3742a7ebb6aa90ba58f",
+      "sample": 41,
+      "reach_mm": 110,
+      "shelf_mm": 175
+    },
+    "verdict": "reject",
+    "reason": "The rear foot is at or beyond lift. A fall is not simulated.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 160,
+    "reserve_nmm": -62.706900000000076,
+    "force_n": 2,
+    "run_sha256": "5efa40a699900d86cacae6b3e0dc6f8ecb862369237b1b44434e628eec1afa5c",
+    "decision_sha256": "bca72e335beff7fffec1418f8ead4fbfcd7f3e276fc369e819625804b94bf452"
+  },
+  "b": {
+    "pin": {
+      "schema": 1,
+      "product": "caddy",
+      "revision": "c1",
+      "option": "forward",
+      "part": "support",
+      "labels": true,
+      "state": "at-stop",
+      "question": "What does supporting the entire span change at 2 N?",
+      "case_sha256": "b018f39baec3492cf405dc2156c84960664e000933f82c340d596f7a5c559f04",
+      "sample": 41,
+      "reach_mm": 110,
+      "shelf_mm": 175
+    },
+    "verdict": "compare",
+    "reason": "Positive reserve at this pull. Check installed access and support.",
+    "scope": "Frozen planar statics at the stop. Not a physical test or authorization.",
+    "travel_mm": 110,
+    "span_mm": 175,
+    "reserve_nmm": 84.39284999999991,
+    "force_n": 2,
+    "run_sha256": "5efa40a699900d86cacae6b3e0dc6f8ecb862369237b1b44434e628eec1afa5c",
+    "decision_sha256": "bca72e335beff7fffec1418f8ead4fbfcd7f3e276fc369e819625804b94bf452"
+  },
+  "sameRun": true,
+  "sameDecisionSet": true,
+  "sameVerdict": false,
+  "notes": [
+    {
+      "choice": "right",
+      "note": "Explore the forward foot, not a deeper shelf alone. Both give 110 mm of travel. At 2 N, moving the support changes the lift reserve from negative to positive. Confirm that the foot can actually bear on the shelf."
+    }
+  ]
+}
