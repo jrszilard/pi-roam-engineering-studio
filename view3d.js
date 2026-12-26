@@ -201,6 +201,9 @@ export function createScene3D(container, callbacks = {}) {
   let activePreset = 'iso';
   let scene = null;
   let lastSceneId = null;
+  // Never replace the primary scene, recenter, or seek the camera to draw a comparison.
+  let comparison = 'current', reference = null, revised = new Set(), earlier = new Set();
+  const displayed = () => comparison === 'previous' ? reference : scene;
   let bounds = { center: [110, 0, 52], radius: 145 };
   let selectedPart = null;
   let selectedMarkupId = null;
@@ -229,11 +232,12 @@ export function createScene3D(container, callbacks = {}) {
 
   function updateMotionUI() {
     if (!scene) return;
-    const m = scene.motion;
-    const hasMotion = Boolean(m && scene.parts.some(p => p.motion));
+    const shown = displayed();
+    const m = shown.motion;
+    const hasMotion = Boolean(m && shown.parts.some(p => p.motion));
     playBtn.hidden = !hasMotion;
     phaseInput.parentElement.hidden = !hasMotion;
-    const hasExplode = scene.parts.some(p => p.explode && (p.explode[0] || p.explode[1] || p.explode[2]));
+    const hasExplode = shown.parts.some(p => p.explode && (p.explode[0] || p.explode[1] || p.explode[2]));
     explodeBtn.hidden = !hasExplode;
     motionBar.hidden = !hasMotion && !hasExplode;
     if (m) {
@@ -252,12 +256,13 @@ export function createScene3D(container, callbacks = {}) {
   function renderPartsBar() {
     if (!scene) return;
     partsBar.replaceChildren();
-    for (const part of scene.parts) {
+    for (const part of displayed().parts) {
       const chip = document.createElement('div');
       chip.className = 'es-3d-chip' + (part.id === selectedPart ? ' is-selected' : '') + (hiddenParts.has(part.id) ? ' is-hidden' : '');
       const selBtn = document.createElement('button');
       selBtn.type = 'button';
       selBtn.className = 'es-3d-chip-sel';
+      selBtn.disabled = comparison === 'previous';
       selBtn.title = part.role || part.label;
       const dot = document.createElement('i');
       dot.style.background = part.color;
@@ -402,52 +407,61 @@ export function createScene3D(container, callbacks = {}) {
 
     const projected = [];
     const isInteracting = Boolean(orbitDrag);
-    for (const part of scene.parts) {
-      if (hiddenParts.has(part.id)) continue;
-      const isSelected = part.id === selectedPart;
-      const isHovered = markupMode && hoveredHit?.partId === part.id;
-      const baseColor = isSelected ? '#0f8a7e' : part.color;
-      for (const sh of part.shapes) {
-        if (sh.kind === 'mesh' && Array.isArray(sh.tris)) {
-          const tris = sh.tris;
-          const stride = isInteracting && tris.length > 1800 ? 2 : 1;
-          for (let ti = 0; ti < tris.length; ti += stride) {
-            const tri = tris[ti];
-            const worldPts = tri.pts.map(pt => sceneLocalToWorld(scene, part.id, pt, phase, explode));
+    function collect(model, ghost) {
+      for (const part of model.parts) {
+        if (ghost && !earlier.has(part.id)) continue;
+        if (hiddenParts.has(part.id)) continue;
+        const isSelected = comparison === 'current' && part.id === selectedPart;
+        const isHovered = markupMode && hoveredHit?.partId === part.id;
+        const overlay = comparison === 'overlay';
+        const baseColor = ghost ? '#e85337' : overlay ? (revised.has(part.id) ? '#009e68' : '#8797a6') : isSelected ? '#0f8a7e' : part.color;
+        const opacity = ghost ? 0.115 : overlay ? 0.76 : part.opacity ?? 1;
+        for (const sh of part.shapes) {
+          if (sh.kind === 'mesh' && Array.isArray(sh.tris)) {
+            const tris = sh.tris;
+            const stride = isInteracting && tris.length > 1800 ? 2 : 1;
+            for (let ti = 0; ti < tris.length; ti += stride) {
+              const tri = tris[ti];
+              const worldPts = tri.pts.map(pt => sceneLocalToWorld(model, part.id, pt, phase, explode));
+              const p = worldPts.map(pt => project(pt, w, h));
+              const n = tri.n || v3dNormal(worldPts);
+              const dot = Math.abs(n[0] * V3D_LIGHT[0] + n[1] * V3D_LIGHT[1] + n[2] * V3D_LIGHT[2]);
+              const shade = (0.64 + 0.48 * dot) * (isHovered ? 1.12 : 1.0);
+              const avgDepth = (p[0].depth + p[1].depth + p[2].depth) / 3;
+              projected.push({
+                p, worldPts, partId: part.id, partLabel: part.label,
+                ghost, fill: v3dShade(baseColor, shade, opacity),
+                stroke: ghost ? 'rgba(210,63,32,0.68)' : isHovered ? 'rgba(217,72,15,0.45)' : 'rgba(22,44,59,0.08)',
+                lineWidth: 0.45,
+                depth: avgDepth,
+              });
+            }
+            continue;
+          }
+          for (const poly of v3dShapePolygons(sh)) {
+            const worldPts = poly.map(pt => sceneLocalToWorld(model, part.id, pt, phase, explode));
             const p = worldPts.map(pt => project(pt, w, h));
-            const n = tri.n || v3dNormal(worldPts);
+            const n = v3dNormal(worldPts);
             const dot = Math.abs(n[0] * V3D_LIGHT[0] + n[1] * V3D_LIGHT[1] + n[2] * V3D_LIGHT[2]);
-            const shade = (0.64 + 0.48 * dot) * (isHovered ? 1.12 : 1.0);
-            const avgDepth = (p[0].depth + p[1].depth + p[2].depth) / 3;
+            const shade = (0.72 + 0.40 * dot) * (isHovered ? 1.12 : 1.0);
+            const avgDepth = p.reduce((acc, q) => acc + q.depth, 0) / p.length;
             projected.push({
               p, worldPts, partId: part.id, partLabel: part.label,
-              fill: v3dShade(baseColor, shade, part.opacity ?? 1),
-              stroke: isHovered ? 'rgba(217,72,15,0.45)' : 'rgba(22,44,59,0.08)',
-              lineWidth: 0.45,
+              ghost, fill: v3dShade(baseColor, shade, opacity),
+              stroke: ghost ? 'rgba(210,63,32,0.68)' : isHovered ? 'rgba(217,72,15,0.85)' : isSelected ? 'rgba(0,110,102,0.75)' : 'rgba(22,44,59,0.22)',
+              lineWidth: isHovered || isSelected ? 1.35 : 0.85,
               depth: avgDepth,
             });
           }
-          continue;
-        }
-        for (const poly of v3dShapePolygons(sh)) {
-          const worldPts = poly.map(pt => sceneLocalToWorld(scene, part.id, pt, phase, explode));
-          const p = worldPts.map(pt => project(pt, w, h));
-          const n = v3dNormal(worldPts);
-          const dot = Math.abs(n[0] * V3D_LIGHT[0] + n[1] * V3D_LIGHT[1] + n[2] * V3D_LIGHT[2]);
-          const shade = (0.72 + 0.40 * dot) * (isHovered ? 1.12 : 1.0);
-          const avgDepth = p.reduce((acc, q) => acc + q.depth, 0) / p.length;
-          projected.push({
-            p, worldPts, partId: part.id, partLabel: part.label,
-            fill: v3dShade(baseColor, shade, part.opacity ?? 1),
-            stroke: isHovered ? 'rgba(217,72,15,0.85)' : isSelected ? 'rgba(0,110,102,0.75)' : 'rgba(22,44,59,0.22)',
-            lineWidth: isHovered || isSelected ? 1.35 : 0.85,
-            depth: avgDepth,
-          });
         }
       }
     }
-    projected.sort((a, b) => b.depth - a.depth);
-    lastProjectedFaces = projected;
+    const shown = displayed();
+    collect(shown,false);
+    if (comparison === 'overlay') collect(reference,true);
+    // Draw the translucent old silhouette last, including removed surfaces behind the new part.
+    projected.sort((a, b) => Number(a.ghost)-Number(b.ghost) || b.depth-a.depth);
+    lastProjectedFaces = comparison === 'current' ? projected : [];
 
     for (const f of projected) {
       ctx.beginPath();
@@ -463,8 +477,8 @@ export function createScene3D(container, callbacks = {}) {
 
     // Markers (e.g., COM plumb line, pivot points)
     ctx.save();
-    for (const mk of scene.markers || []) {
-      const worldPos = mk.attachTo ? sceneLocalToWorld(scene, mk.attachTo, mk.pos, phase, explode) : mk.pos;
+    for (const mk of shown.markers || []) {
+      const worldPos = mk.attachTo ? sceneLocalToWorld(shown, mk.attachTo, mk.pos, phase, explode) : mk.pos;
       const top = project(worldPos, w, h);
       if (mk.plumbToZ !== null && mk.plumbToZ !== undefined) {
         const foot = project([worldPos[0], worldPos[1], mk.plumbToZ], w, h);
@@ -486,10 +500,10 @@ export function createScene3D(container, callbacks = {}) {
     }
 
     // Force vectors
-    for (const fc of scene.forces || []) {
-      const startW = fc.attachTo ? sceneLocalToWorld(scene, fc.attachTo, fc.origin, phase, explode) : fc.origin;
+    for (const fc of shown.forces || []) {
+      const startW = fc.attachTo ? sceneLocalToWorld(shown, fc.attachTo, fc.origin, phase, explode) : fc.origin;
       const endLocal = [fc.origin[0] + fc.vector[0], fc.origin[1] + fc.vector[1], fc.origin[2] + fc.vector[2]];
-      const endW = fc.attachTo ? sceneLocalToWorld(scene, fc.attachTo, endLocal, phase, explode) : endLocal;
+      const endW = fc.attachTo ? sceneLocalToWorld(shown, fc.attachTo, endLocal, phase, explode) : endLocal;
       const pStart = project(startW, w, h);
       const pEnd = project(endW, w, h);
       ctx.strokeStyle = fc.color || '#d95d16';
@@ -511,7 +525,7 @@ export function createScene3D(container, callbacks = {}) {
 
     // Saved 3D & 2D markups projected onto this scene (moving WITH their attached parts!)
     lastProjectedBadges = [];
-    for (const item of markups) {
+    for (const item of comparison === 'current' ? markups : []) {
       const m = item.markup;
       let badgePt = null;
       const isSel = m.id === selectedMarkupId;
@@ -577,8 +591,8 @@ export function createScene3D(container, callbacks = {}) {
     }
     const dt = lastTick ? Math.min(0.08, (ts - lastTick) / 1000) : 0.016;
     lastTick = ts;
-    if (playing && scene?.motion) {
-      const period = Math.max(1.2, scene.motion.cycle_s || 3.2);
+    if (playing && displayed()?.motion) {
+      const period = Math.max(1.2, displayed().motion.cycle_s || 3.2);
       animClock = (animClock + dt) % (period * 2);
       // Smooth ping-pong with short dwell at endpoints
       const half = animClock <= period ? animClock / period : 2 - animClock / period;
@@ -617,6 +631,7 @@ export function createScene3D(container, callbacks = {}) {
         cam.panX = 0;
         cam.panY = 0;
         cam.zoom = 1.0;
+        if (scene) bounds = v3dSceneBounds(scene);
       } else if (k === 'expand') {
         const next = btn.getAttribute('aria-pressed') !== 'true';
         btn.setAttribute('aria-pressed', String(next));
@@ -638,7 +653,7 @@ export function createScene3D(container, callbacks = {}) {
   playBtn.addEventListener('click', () => {
     playing = !playing;
     if (playing) {
-      const period = Math.max(1.2, scene?.motion?.cycle_s || 3.2);
+      const period = Math.max(1.2, displayed()?.motion?.cycle_s || 3.2);
       animClock = phase * period;
       ensureAnim();
     }
@@ -836,6 +851,7 @@ export function createScene3D(container, callbacks = {}) {
   function setScene(nextScene, opts = {}) {
     dynamicBuilder = opts.dynamicBuilder || null;
     scene = nextScene;
+    if (lastSceneId !== scene?.id) { comparison = 'current'; reference = null; }
     if (opts.selectedPart !== undefined) selectedPart = opts.selectedPart;
     if (opts.selectedMarkupId !== undefined) selectedMarkupId = opts.selectedMarkupId;
     if (opts.labels !== undefined) showLabels = opts.labels;
@@ -867,6 +883,30 @@ export function createScene3D(container, callbacks = {}) {
 
   return {
     setScene,
+    pose: () => ({cam:{...cam}, bounds, phase, explode, explodeTarget, activePreset}),
+    restorePose(pose) {
+      if (!pose) return;
+      ({bounds, phase, explode, explodeTarget, activePreset} = pose);
+      cam = {...pose.cam};
+      for (const b of container.querySelectorAll('[data-cam]')) {
+        if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', String(b.dataset.cam === activePreset));
+      }
+      updateMotionUI(); render();
+      if (explode !== explodeTarget) ensureAnim();
+    },
+    compare(mode, prior, delta) {
+      comparison = prior ? mode : 'current';
+      reference = prior;
+      canvas.dataset.comparison = comparison;
+      revised = new Set(delta ? [...delta.changed,...delta.added] : []);
+      earlier = new Set(delta ? [...delta.changed,...delta.removed] : []);
+      // A gesture that began on one snapshot cannot finish on another.
+      boxDrag = orbitDrag = panDrag = hoveredHit = null;
+      hud.hidden = true;
+      if (comparison !== 'current') { markupMode = false; canvas.dataset.markup = 'false'; }
+      if (!displayed()?.motion) stopAnim();
+      updateMotionUI(); renderPartsBar(); render();
+    },
     /** Backward-compatible adapter for sliding caddy packet updates */
     update(data) {
       const builder = t => caddyToScene(data.packet, data.selection, data.facts, t);

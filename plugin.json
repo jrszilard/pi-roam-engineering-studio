@@ -1,6 +1,6 @@
 {
   "name": "lakeshore.engineering",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "title": "Engineering Studio",
-  "description": "Inspect moving 3D assemblies, mark up parts and compare design decisions beside Pi Roam chat."
+  "description": "Inspect moving assemblies, compare revisions and track testing feedback beside Pi Roam chat."
 }

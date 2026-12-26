@@ -2,7 +2,7 @@
 // Plain validated data only — works for built-in studies, Python CAD exports, and new models created from chat.
 // Never computes authoritative statics in the browser; checks/verdicts come from deterministic engines or explicit drafts.
 
-export const MAX_SCENES = 16;
+export const MAX_SCENES = 96;
 export const MAX_SCENE_BYTES = 49152;
 const SCENE_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/;
 const SCENE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;

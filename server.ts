@@ -1,6 +1,6 @@
 // Server facet: stores validated review records and handles explicit chat sends.
 // Pinned rows are validated against the packet by review.js, stored canonically, and never evicted.
-import { defineFacet, constant, arr, str, obj, invalid, callerKeyOf, until } from '@earendil-works/pi-roam/v1';
+import { defineFacet, constant, arr, str, obj, invalid, callerKeyOf, until, type Ctx, type PiRoamPrincipal } from '@earendil-works/pi-roam/v1';
 import { Gives, ServerRuntime, WorkspaceKindOf, thingServer } from '@earendil-works/pi-roam/v1/server';
 import { Review, studio } from './contract.ts';
 import { workerQueue } from './job-server.ts';
@@ -11,7 +11,7 @@ import { inspectPin } from './review.js';
 import { noteRow, notesIntact, comparisonBrief } from './notebook.js';
 import { MAX_MARKUPS, inspectMarkup, markupRow, markupsIntact } from './markup.js';
 import { MAX_BENCH, benchIntact, benchRow, inspectBench } from './bench.js';
-import { MAX_SCENES, inspectScene, sceneRow, scenesIntact } from './scene.js';
+import { activeSnapshots, appendIteration, evolution } from './evolution.js';
 import { createHash } from 'node:crypto';
 import { Things } from '@earendil-works/pi-roam/v1/server';
 import { SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
@@ -34,6 +34,9 @@ const Bench = studio.thingValue(Review, 'bench', { version: 1, schema: arr(str()
 // Custom 3D workshop-scene/1 assemblies published from chat or imported by the user.
 const Scenes = studio.thingValue(Review, 'scenes', { version: 1, schema: arr(str()), empty: [] as string[] });
 
+// Immutable v1 seeds plus an append-only journal. No writes to the old scene store.
+const Iterations = studio.thingValue(Review, 'iterations', {version:1, schema:arr(str()), empty:[] as string[]});
+
 // One transaction boundary for preference revisions, claims, and the queued → running decision.
 const Jobs = studio.thingValue(Review, 'jobs', {
   version: 2, schema: obj({ rows: arr(str()), preferences: str() }),
@@ -48,13 +51,33 @@ const LIMIT = 32;
 export default defineFacet(host => {
   const queue = workerQueue();
   thingServer(host, Review, {
-    values: [Pins, Jobs, Notes, Markups, Bench, Scenes],
+    accepts: {1: {}},
+    values: [Pins, Jobs, Notes, Markups, Bench, Scenes, Iterations],
     implement: ({ thing, workspace, caller, self }) => {
       const pins = Pins.at(self, thing);
       const notes = Notes.at(self, thing);
       const markups = Markups.at(self, thing);
       const bench = Bench.at(self, thing);
-      const scenes = Scenes.at(self, thing);
+      const seeds = Scenes.at(self, thing);
+      const log = Iterations.at(self, thing);
+      const timeline = self.derive([seeds.value, log.value], ([base, events]) => {
+        const rows = [...base,...events];
+        try { evolution(rows); return rows; } catch { return ['{"status":"INVALID"}']; }
+      });
+      const append = async (request: object, ctx: Ctx<PiRoamPrincipal>) => {
+        const by = ctx.principal?.kind === 'person' ? 'person' : 'chat';
+        const base = await until(seeds.value, () => true, ctx);
+        let result = '';
+        const now = Date.now();
+        await log.update(rows => {
+          try {
+            const next = appendIteration([...base,...rows],request,by,now);
+            result = next.result;
+            return next.raw ? [...rows,next.raw] : rows;
+          } catch (error) { throw invalid('args', (error as Error).message); }
+        },ctx);
+        return result;
+      };
       const given = self.get(Gives, { workspace, callerKey: callerKeyOf(caller) }).answers;
       const place = self.get(WorkspaceKindOf, { workspace }).kind;
       const runtime = self.registry(ServerRuntime);
@@ -96,14 +119,9 @@ export default defineFacet(host => {
               ? item.markup.scene === scene
               : `caddy:${item.markup.option}` === scene);
           if (!matching.length) throw invalid('args', 'Add at least one markup before sending to chat.');
-          const customRows = await until(scenes.value, () => true, ctx);
-          let title = scene;
-          for (const raw of customRows) {
-            try {
-              const sc = inspectScene(raw).scene;
-              if (sc.id === scene) { title = `${sc.title} (${sc.revision})`; break; }
-            } catch { /* ignore */ }
-          }
+          const history = evolution(await until(timeline, () => true, ctx));
+          const view = history.byKey.get(scene);
+          const title = view ? `${view.scene.title} (${view.version || view.scene.revision} · ${view.key})` : scene;
           return sendMarkupReview(
             { workspace, given, place, host: runtime.value.host },
             thing,
@@ -135,37 +153,24 @@ export default defineFacet(host => {
             return rows.filter(raw => inspectBench(raw).entry.id !== id);
           }, ctx);
         },
-        scenes: () => self.derive([scenes.value], ([rows]) =>
-          scenesIntact(rows) ? rows : ['{"status":"INVALID"}']),
-        publishScene: async (raw, ctx) => {
-          let canonical: string;
-          let sceneId: string;
-          try {
-            const parsed = JSON.parse(raw);
-            canonical = sceneRow(parsed);
-            sceneId = inspectScene(canonical).scene.id;
-          } catch (error) {
-            throw invalid('args', `Invalid workshop-scene/1: ${(error as Error).message}`);
-          }
-          await scenes.update(rows => {
-            if (!scenesIntact(rows)) throw invalid('args', 'Reopen the review and check its 3D scenes.');
-            const idx = rows.findIndex(r => inspectScene(r).scene.id === sceneId);
-            if (idx >= 0) {
-              const next = [...rows];
-              next[idx] = canonical;
-              return next;
-            }
-            if (rows.length >= MAX_SCENES) throw invalid('args', `This review already has ${MAX_SCENES} custom 3D scenes.`);
-            return [...rows, canonical];
-          }, ctx);
-          return sceneId;
+        timeline: () => timeline,
+        scenes: () => self.derive([timeline], ([rows]) => {
+          try { return activeSnapshots(evolution(rows)).map(s => JSON.stringify(s.scene)); }
+          catch { return ['{"status":"INVALID"}']; }
+        }),
+        publishScene: async (raw,ctx) => {
+          let scene;
+          try { scene = JSON.parse(raw); } catch { throw invalid('args','Invalid scene JSON.'); }
+          await append({action:'publish',scene},ctx);
+          return scene.id.trim();
         },
-        removeScene: async (id, ctx) => {
-          return scenes.update(rows => {
-            if (!scenesIntact(rows)) throw invalid('args', 'Reopen the review and check its 3D scenes.');
-            return rows.filter(raw => inspectScene(raw).scene.id !== id);
-          }, ctx);
+        logIteration: async (raw, ctx) => {
+          let req;
+          try { req = JSON.parse(raw); } catch { throw invalid('args','Invalid iteration JSON.'); }
+          if (!['feedback','group','archive','restore'].includes(req?.action)) throw invalid('args','Unknown iteration action.');
+          return append(req,ctx);
         },
+        removeScene: async () => { throw invalid('args','Use Archive on the exact snapshot instead.'); },
         addNote: async (input,ctx) => {
           const questions = await until(pins.value,()=>true,ctx);
           let canonical: string;

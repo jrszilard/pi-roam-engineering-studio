@@ -138,3 +138,35 @@ test('a comparison is shared, bounded, append-only and tied to both original slo
     });
   } finally { await k.close(); }
 });
+
+test('snapshots: concurrent edits, contributor restrictions, archive and viewer access', async () => {
+  const k = await kindServer({ name:studio.name, root:fileURLToPath(new URL('../',import.meta.url)),server },Review,context);
+  try {
+    const ann = await k.person('Ann'), bo = await k.person('Bo');
+    const thing = await k.thingIn(k.pi);
+    await k.role(k.pi,thing,{kind:'person',person:ann.person},'participant');
+    await k.role(k.pi,thing,{kind:'person',person:bo.person},'viewer');
+    await k.holding(ann,k.pi,thing,async (ref,ctx)=>{
+      const scene = (revision:string,previous?:string) => JSON.stringify({schema:'workshop-scene/1',id:'arm',title:'Arm',revision,
+        parts:[{id:'base',label:'Base',boxes:[[0,0,0,8,8,8]]}],evolution:{previous}});
+      await ref.publishScene!(scene('r1'),ctx);
+      const results = await Promise.allSettled(['r2','r3'].map(r=>ref.publishScene!(scene(r,'arm'),ctx)));
+      assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+      const write = (data:unknown) => ref.logIteration!(JSON.stringify(data),ctx);
+      await assert.rejects(write({action:'publish'}));
+      await assert.rejects(write({action:'feedback',kind:'test',snapshot:'absent',words:'It binds.'}));
+      const note = {action:'feedback',snapshot:'arm:2',kind:'idea',words:'Try a longer handle.',by:'chat'};
+      assert.deepEqual(await Promise.all([write(note),write(note)]),['F1','F1']);
+      const rows = await until(ref.timeline!,t=>t.length===3,within('three events',ctx));
+      assert.equal(JSON.parse(rows[2]!).by,'person');
+      await write({action:'archive',snapshot:'arm:2'});
+      await until(ref.scenes!,t=>!t.length,within('archived',ctx));
+      await write({action:'restore',snapshot:'arm:2'});
+    });
+    await k.holding(bo,k.pi,thing,async (ref,ctx)=>{
+      assert.equal(ref.logIteration,undefined); assert.equal(ref.publishScene,undefined);
+      assert.equal((await until(ref.timeline!,t=>t.length===5,within('restored',ctx))).length,5);
+      assert.equal((await until(ref.scenes!,t=>t.length===1,within('head',ctx))).length,1);
+    });
+  } finally { await k.close(); }
+});

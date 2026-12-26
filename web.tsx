@@ -38,7 +38,7 @@ const route: RouteShape<number | null> = {
   },
   format: index => index == null ? [] : [`q${index + 1}`],
 };
-const read = ['questions', 'jobs', 'boot', 'preferences', 'notes', 'markups', 'bench', 'scenes'] as const;
+const read = ['questions', 'jobs', 'boot', 'preferences', 'notes', 'markups', 'bench', 'timeline'] as const;
 
 export default defineFacet((_host, self) => {
   thingPage(self, Review, {
@@ -171,13 +171,14 @@ function Studio({ held, thing, workspace, route: position }: ThingViewProps<type
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A send is already in progress.');
     } : null);
     // Stored slots have their initial value until Roam knows the reader. Don't open a default over it.
-    if (me) instance.current?.syncScenes(held.data.scenes, write ? async (raw: string) => {
+    if (me) instance.current?.syncScenes(held.data.timeline, write ? async (raw: string) => {
       const result = await action.run(ctx => write.publishScene(raw, ctx));
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A save is already in progress.');
       return result.value;
-    } : null, write ? async (id: string) => {
-      const result = await action.run(ctx => write.removeScene(id, ctx));
+    } : null, write ? async (request: object) => {
+      const result = await action.run(ctx => write.logIteration(JSON.stringify(request), ctx));
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A save is already in progress.');
+      return result.value;
     } : null);
     type BenchInput = {
       id:string; product:string; revision:string; card_sha256:string|null; feature:string;

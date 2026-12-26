@@ -105,5 +105,5 @@ test('caddyToScene produces valid workshop-scene/1 with overhang warning', () =>
   assert.equal(sc.schema, 'workshop-scene/1');
   assert.ok(sc.parts.some(p => p.id === 'overhang'));
   assert.equal(sc.motion.max, 110);
-  assert.equal(MAX_SCENES, 16);
+  assert.equal(MAX_SCENES, 96);
 });

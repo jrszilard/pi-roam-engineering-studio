@@ -1,11 +1,15 @@
 // Workspace view for any custom workshop-scene/1 3D model created from Chat or imported via JSON.
 // Supports interactive 3D orbit, animated kinematics, explode view, 3D click/drag-box markups,
 // deterministic check cards, bench handoff, and chat markup summary copy.
+import { renderCompare } from './evolution-panel.js';
 import { createScene3D } from './view3d.js';
 
 export function renderScenePanel(container, opts) {
-  let activeScene = opts.scene;
+  const activeScene = opts.scene;
   let markupMode = false;
+  const key = opts.item?.key ?? activeScene.id;
+  const snapshotScene = opts.item ? {...activeScene,id:key} : activeScene;
+  let showing = 'current';
   let selectedPart = activeScene.parts[0]?.id || null;
   let selectedMarkupId = null;
   let viewer = null;
@@ -31,7 +35,7 @@ export function renderScenePanel(container, opts) {
   actions.className = 'es-actions';
   const benchBtn = document.createElement('button');
   benchBtn.type = 'button';
-  benchBtn.textContent = 'Log bench test';
+  benchBtn.textContent = 'Testing';
   benchBtn.onclick = () => opts.onOpenBench?.(activeScene);
   const dlBtn = document.createElement('button');
   dlBtn.type = 'button';
@@ -51,7 +55,9 @@ export function renderScenePanel(container, opts) {
     actions.append(rmBtn);
   }
   head.append(titleBox, actions);
-  wrap.append(head);
+  const comparison = document.createElement('div');
+  comparison.className = 'es-ev-compare';
+  wrap.append(head,comparison);
 
   const grid = document.createElement('div');
   grid.className = 'es-scene-grid';
@@ -98,7 +104,7 @@ export function renderScenePanel(container, opts) {
   const right = document.createElement('section');
   right.className = 'es-panel es-r2-card';
   const rh = document.createElement('h3');
-  rh.textContent = 'Engineering checks & specs';
+  rh.textContent = 'Checks · selected snapshot';
   right.append(rh);
 
   if (activeScene.checks?.length) {
@@ -158,7 +164,7 @@ export function renderScenePanel(container, opts) {
 
   const srcMeta = document.createElement('p');
   srcMeta.className = 'es-mono-note';
-  srcMeta.textContent = `Scene id: ${activeScene.id} · Source: ${activeScene.source?.kind || 'chat'}${activeScene.source?.ref ? ' · ' + activeScene.source.ref : ''} · Visual CAD screen only; physical print approval stays separate.`;
+  srcMeta.textContent = `Snapshot: ${key} · Source: ${activeScene.source?.kind || 'chat'}${activeScene.source?.ref ? ' · ' + activeScene.source.ref : ''} · Visual CAD screen only; physical print approval stays separate.`;
   right.append(srcMeta);
 
   grid.append(left, right);
@@ -167,7 +173,7 @@ export function renderScenePanel(container, opts) {
 
   function sceneMarkups() {
     const all = opts.getMarkups ? opts.getMarkups() : [];
-    return all.filter(item => item.markup.space === '3d' && item.markup.scene === activeScene.id);
+    return all.filter(item => item.markup.space === '3d' && item.markup.scene === key);
   }
 
   function updateRole() {
@@ -250,6 +256,7 @@ export function renderScenePanel(container, opts) {
   }
 
   function toggleMarkup(next) {
+    if (showing !== 'current') return;
     markupMode = next !== undefined ? next : !markupMode;
     viewer?.setMarkupMode(markupMode);
     renderCalloutsList();
@@ -260,11 +267,11 @@ export function renderScenePanel(container, opts) {
   copyMarksBtn.onclick = async () => {
     const items = sceneMarkups();
     const lines = [
-      `Please review my 3D markups on "${activeScene.title}" (${activeScene.id}, ${activeScene.revision}) and publish an updated workshop-scene/1 revision:`,
+      `Please review my 3D markups on "${activeScene.title}" (snapshot ${key}, ${activeScene.revision}) and publish an updated workshop-scene/1 revision:`,
       ...(items.length ? items.map(it => {
         const m = it.markup;
         return `- #${it.number} [${m.kind.toUpperCase()}] part="${m.part}" at (${m.p3d.join(', ')}) mm (local ${m.local3d.join(', ')}) at ${Math.round(m.phase * 100)}% motion: ${m.note}`;
-      }) : ['- (No markups pinned yet — call list-scenes to inspect the active model.)']),
+      }) : ['- (No markups pinned yet — call list-evolution to inspect this snapshot.)']),
     ];
     try {
       await navigator.clipboard?.writeText(lines.join('\n'));
@@ -286,6 +293,7 @@ export function renderScenePanel(container, opts) {
       renderCalloutsList();
     },
     onCreateMarkup(spec) {
+      if (showing !== 'current') return;
       opts.onCreateMarkup?.({
         ...spec,
         option: 'custom',
@@ -297,9 +305,8 @@ export function renderScenePanel(container, opts) {
     },
   });
 
-  function refresh(nextScene) {
-    if (nextScene) activeScene = nextScene;
-    viewer.setScene(activeScene, {
+  function refresh() {
+    viewer.setScene(snapshotScene, {
       selectedPart,
       selectedMarkupId,
       markups: opts.getMarkups ? opts.getMarkups() : [],
@@ -310,9 +317,28 @@ export function renderScenePanel(container, opts) {
     renderCalloutsList();
   }
 
+  function show(mode, prior, delta) {
+    showing = mode;
+    const locked = mode !== 'current';
+    if (locked && markupMode) { markupMode = false; renderCalloutsList(); }
+    markBtn.disabled = benchBtn.disabled = dlBtn.disabled = locked;
+    calloutsBox.hidden = tip.hidden = roleLine.hidden = locked;
+    rh.textContent = locked ? `Checks for ${key} · not the reference` : 'Checks · selected snapshot';
+    modeInfo.textContent = locked ? (mode === 'overlay' ? 'Overlay · read only' : 'Earlier snapshot · read only') : '3D motion & markup';
+    viewer.compare(mode,prior,delta);
+  }
+  function syncHistory(book,item) {
+    if (!item) return;
+    comparison.replaceChildren();
+    show('current');
+    renderCompare(comparison,{book,active:item,open:opts.onOpen,compare:show,marks:opts.getMarkups?.() || []});
+  }
   refresh();
+  viewer.restorePose(opts.pose);
+  syncHistory(opts.book,opts.item);
   return {
-    refresh,
+    refresh, syncHistory,
+    pose: () => viewer?.pose(), pause: () => viewer?.pause(), resize: () => viewer?.resize(),
     focusMarkup(m) {
       selectedMarkupId = m.id;
       selectedPart = m.part;

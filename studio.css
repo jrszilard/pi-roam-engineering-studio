@@ -553,3 +553,60 @@
   .es-mem-grid, .es-bench-row { grid-template-columns:minmax(0,1fr) }
 }
 .es-run-tail { margin:4px 0 0; padding:8px 10px; border-radius:8px; background:#0f172a; color:#e2e8f0; font:11px/1.4 var(--mono); max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere }
+
+/* Iteration workspace. Text and labels come from the Review; allow long names to wrap. */
+.es-studio .es-product-custom:not(:empty) { flex:1 0 100%; min-width:0; padding:11px 0 0; border-top:1px solid var(--rule); margin-top:6px }
+.es-ev-views,.es-ev-summary,.es-ev-actions,.es-ev-issues { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-width:0; max-width:100% }
+.es-ev-views { flex:1 1 200px }
+.es-studio :is(.es-ev-select,.es-ev-field input,.es-ev-field textarea,.es-ev-search) { box-sizing:border-box; font:inherit; font-size:13px; color:var(--ink); background:white; border:1px solid #c9d6de; border-radius:8px; padding:8px 10px; min-width:0; max-width:100% }
+.es-studio .es-ev-select { width:auto; max-width:min(100%,320px); font-weight:600; text-overflow:ellipsis }
+.es-studio .es-ev-views .es-ev-select { flex:1; max-width:min(100%,600px) }
+.es-studio :is(.es-evolution,.es-ev-compare,.es-scene-wrap,.es-product-custom) { min-width:0; overflow-wrap:anywhere }
+.es-studio :is(.es-evolution,.es-ev-compare,.es-product-custom) button { white-space:normal; text-align:left; max-width:100%; min-width:0; overflow-wrap:anywhere }
+.es-ev-track,.es-ev-compare,.es-ev-results,.es-ev-quick,.es-ev-entry,.es-ev-field { display:flex; flex-direction:column; gap:10px; min-width:0 }
+.es-ev-compare:empty { display:none }
+.es-ev-track { border-left:2px solid #cddce2; padding-left:20px; margin:0 0 10px 6px; gap:14px }
+.es-ev-track>.es-r2-head { align-items:center }
+.es-ev-step { position:relative; overflow:visible }
+.es-ev-step::before { content:''; position:absolute; left:-28px; top:20px; width:10px; height:10px; border-radius:50%; background:#b6cbd4; border:2px solid #f3f6f8 }
+.es-ev-step.is-current { border-color:#84c5b9 }
+.es-ev-step.is-current::before { background:var(--sea) }
+.es-ev-entry { padding-top:10px; border-top:1px solid var(--rule) }
+.es-ev-entry .es-ev-meta { margin-right:auto }
+.es-ev-version,.es-ev-meta,.es-ev-dimension { font:600 12px/1.5 var(--mono); color:var(--muted) }
+.es-ev-version { display:inline-block; background:var(--pale); color:#075f58; border-radius:6px; padding:4px 9px }
+.es-ev-meta { font-weight:500; font-size:11.5px }
+.es-ev-dimension { margin-top:5px; color:#244560 }
+.es-ev-summary { gap:4px 14px; font-size:13px }
+.es-ev-summary strong { color:var(--sea) }
+.es-ev-flag { background:#fff4dc; color:#8e4812; padding:3px 9px; border-radius:7px; font-weight:600; font-size:12px }
+.es-ev-legend,.es-ev-intro,.es-ev-issues { padding:10px 14px; background:#e7f5f1; color:#18584f; font-size:13px; border-radius:9px; border:1px solid #c2e3dc }
+.es-ev-issues { color:#81410f; background:#fff8e8; border-color:#eed6b3 }
+.es-ev-line,.es-ev-note blockquote { white-space:pre-wrap; font-size:13px }
+.es-ev-note blockquote { margin:0; border-left:3px solid #9dcfc4; padding:4px 12px; font-size:15px }
+.es-evolution summary,.es-ev-compare summary { font-size:13px; font-weight:600; color:var(--sea); cursor:pointer }
+.es-evolution details[open]>summary,.es-ev-compare details[open]>summary { margin-bottom:8px }
+.es-studio button.es-ev-jump { color:var(--sea); justify-content:flex-start; background:#fff; border:1px solid #c8dfdc; min-height:30px; padding:6px 10px }
+.es-studio .es-ev-actions .es-ev-primary { background:var(--sea); color:#fff; border-color:var(--sea) }
+.es-studio .es-ev-actions .es-ev-primary:hover:not(:disabled) { background:#00554f }
+.es-ev-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.es-ev-field { gap:4px; color:var(--muted); font-size:12px; font-weight:600 }
+.es-studio .es-ev-field textarea { min-height:74px; font-weight:400; resize:vertical }
+.es-ev-quick .es-ev-primary { align-self:flex-start; background:var(--sea); color:white }
+.es-ev-quick .es-ev-primary:hover:not(:disabled) { background:#00554f }
+.es-ev-choices { max-height:16rem; overflow:auto }
+.es-ev-choices label { display:flex; gap:8px; align-items:center; padding:7px; border-bottom:1px solid var(--rule); cursor:pointer }
+.es-ev-choices input { flex:none; accent-color:var(--sea) }
+.es-studio .es-scene-grid>* { min-width:0 }
+.es-studio .es-scene-stage-card .es-tools { gap:8px; align-items:center; flex-wrap:wrap }
+@container studio (max-width:650px) {
+  .es-ev-fields { grid-template-columns:minmax(0,1fr) }
+  .es-ev-views { flex-basis:100% }
+  .es-ev-track { padding-left:12px }
+  .es-ev-step::before { left:-20px }
+  .es-scene-stage-card .es-3d-cam { top:8px; bottom:auto; left:8px; right:auto; max-width:calc(100% - 16px); flex-wrap:wrap }
+  .es-studio .es-scene-stage-card .es-3d-cam button { padding-inline:5px }
+  .es-studio .es-scene-stage-card .es-3d-canvas { min-height:200px }
+  .es-scene-wrap .es-check-top { flex-wrap:wrap }
+  .es-scene-wrap .es-check-badge { white-space:normal }
+}

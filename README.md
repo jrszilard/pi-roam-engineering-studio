@@ -4,23 +4,31 @@ Inspect a mechanism beside your Pi Roam conversation. Move a slider, pin the fac
 
 **Try it first:** open **+ New from chat → Try sample moving latch**, play the motion, then turn on **Markup 3D**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Download JSON** to take the assembly with you.
 
+**New on `main` (0.2.0):** compare revisions without losing your camera angle, reopen earlier designs and track reports through retests. See [iteration and storage details](docs/scenes.md#iteration-workspace). To try two versions of a synthetic slide fixture, run `npm run preview -- --iteration` after installing development dependencies and open `dist/iteration-preview.html`.
+
 ## Install
 
 Use a running [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) instance. Tested with Pi Roam 1.12.0 and Node 26.15.1. Review plugin source before installing: plugins run as trusted code on your Pi.
 
+For the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
+
 ```sh
-pi-roam plugin install git:github.com/jrszilard/pi-roam-engineering-studio@v0.1.0
+pi-roam plugin install git:github.com/jrszilard/pi-roam-engineering-studio@main
 ```
 
-Alternatively, download the **[v0.1.0 ZIP](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0)**, extract it to a folder you intend to keep, then run:
+Alternatively, download the [source ZIP for main](https://github.com/jrszilard/pi-roam-engineering-studio/archive/refs/heads/main.zip), extract it to a folder you intend to keep, then run:
 
 ```sh
-pi-roam plugin install ./pi-roam-engineering-studio-0.1.0
+pi-roam plugin install ./pi-roam-engineering-studio-main
 ```
 
 For a named Pi, add `--pi YOUR_PI` to the command. Pick **one** installation method. If `pi-roam plugin list` already shows `lakeshore.engineering`, use a separate Pi to try this edition rather than overwriting an existing installation. Git installation requires repository access; the extracted folder does not. No build step, API key, slicer or printer is required.
 
 Open a session and add an **Engineering Studio** review beside chat. Pi Roam remembers the last saved design you viewed per review, person and device.
+
+### Upgrading a standalone Review
+
+Pause edits and back up the Pi data and plugin before updating. Keep one installation source. For a folder install, update that folder and follow Pi Roam’s **Plugins** instructions. A changed `package.json` may require installing dependencies and restarting the Pi rather than just applying the edits. A Git install pinned to `v0.1.0` does not follow `main`. After upgrading, reload open pages and check old views and callouts before publishing new snapshots. The older release cannot display the new history; never edit the same Review with both versions.
 
 ## Bring your own design
 
@@ -28,9 +36,9 @@ Open a session and add an **Engineering Studio** review beside chat. Pi Roam rem
 | --- | --- |
 | Inspect a mesh | **Import STL** or drop up to eight STL files on a 3D view. Meshes are temporary; keep the originals. |
 | Review a moving assembly | **+ New from chat → Import scene JSON**. Try [the example](examples/slider.scene.json) or follow [the scene guide](docs/scenes.md). |
-| Ask a model to iterate | Select a provider in Pi Roam. Ask it to read your markups and publish a new `workshop-scene/1` revision. Reusing an ID replaces that scene. |
-| Compare alternatives | Open **Reference studies** for caddy stability, guide clearances and drawer layouts. Pin two caddy questions, then compare them in **Decisions**. The numbered [examples](examples/) are read-only comparisons. |
-| Record results | **Bench** compares predicted and measured values. **Memory** searches the embedded lessons and exports a Markdown summary. **Checks** shows supplied results, not an independent validation. |
+| Ask a model to iterate | Select a provider in Pi Roam. Ask it to read your markups and publish a new `workshop-scene/1` revision. Reusing the view ID with its previous key preserves both snapshots. |
+| Compare alternatives | Open **Reference studies** for caddy stability, guide clearances and drawer layouts. Pin two caddy questions, then compare them in **Evolution → Compare pinned questions**. The numbered [examples](examples/) are read-only comparisons. |
+| Record results | **Testing** shows reports and detailed measurements. **Knowledge** searches the selected project and the embedded lessons. **Checks** shows supplied results, not an independent validation. |
 
 The examples are synthetic. A motion view or a “pass” label is **not** a collision test, a verified fit or permission to manufacture.
 

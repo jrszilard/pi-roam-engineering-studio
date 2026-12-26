@@ -3,9 +3,12 @@ import { build } from 'esbuild';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
+const iteration = process.argv.includes('--iteration');
 const { outputFiles } = await build({
   stdin: {
-    contents: `import { mount } from './studio.js'; mount(document.querySelector('#studio'));`,
+    contents: iteration ? `import { mount } from './studio.js'; import { iterationExample } from './examples/iteration.js';
+      mount(document.querySelector('#studio'), { previewRows:iterationExample() });`
+      : `import { mount } from './studio.js'; mount(document.querySelector('#studio'));`,
     resolveDir: process.cwd(),
   },
   bundle: true, platform: 'browser', format: 'iife', write: false, target: 'es2022',
@@ -22,5 +25,6 @@ const html = `<!doctype html>
 <style>body{margin:0}${css}</style></head>
 <body><div id="studio" class="es-studio"></div><script>${js}</script></body></html>\n`;
 await mkdir('dist', { recursive: true });
-await writeFile('dist/engineering-studio.html', html);
-console.log('Open dist/engineering-studio.html');
+const out = iteration ? 'dist/iteration-preview.html' : 'dist/engineering-studio.html';
+await writeFile(out, html);
+console.log('Open '+out);

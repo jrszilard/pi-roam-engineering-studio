@@ -17,7 +17,7 @@ async function bpSha256Hex(buffer) {
 }
 
 export function renderBenchPanel(container, {
-  rows, activeFacts, onAdd, onRemove, onDownload, onNotify, onFail,
+  rows, activeFacts, snapshot, onAdd, onRemove, onDownload, onNotify, onFail,
 }) {
   let condition = 'pass';
   let product = 'caddy';
@@ -30,6 +30,10 @@ export function renderBenchPanel(container, {
   let words = '';
   let selectedMedia = [];
   let busy = false;
+  if (snapshot) {
+    product = 'custom'; revision = snapshot.length <= 40 ? snapshot : '';
+    cardSha = null; feature = ''; predicted = ''; unit = 'mm'; condition = 'unknown';
+  }
 
   const parsedRows = () => {
     const out = [];
@@ -56,7 +60,7 @@ export function renderBenchPanel(container, {
       predicted = '0.50';
     } else {
       product = 'custom';
-      revision = 'v1';
+      revision = snapshot && snapshot.length <= 40 ? snapshot : 'v1';
       cardSha = null;
       feature = '';
       unit = 'mm';
@@ -84,7 +88,7 @@ export function renderBenchPanel(container, {
     head.className = 'es-r2-head';
     const box = document.createElement('div');
     const h2 = document.createElement('h2');
-    h2.textContent = 'Workshop Bench Review';
+    h2.textContent = 'Detailed measurements';
     const sub = document.createElement('p');
     sub.className = 'es-help';
     sub.textContent = 'Compare a measured value with your prediction. Saved drafts are visible to others with review access.';
@@ -141,7 +145,7 @@ export function renderBenchPanel(container, {
     };
 
     const revIn = document.createElement('input');
-    revIn.value = revision; revIn.maxLength = 40;
+    revIn.name = 'revision'; revIn.value = revision; revIn.maxLength = 40;
     revIn.oninput = () => { revision = revIn.value; };
 
     const featIn = document.createElement('input');

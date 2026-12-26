@@ -56,7 +56,7 @@ const BenchInput = obj({
 });
 
 // Append only. A stable slot in this review always selects the same validated question.
-export const Review = studio.thing('review', {
+export const ReviewV1 = studio.thing('review', {
   version: 1,
   make: { atLeast: editor, for: 'people' },
   state: { questions: arr(str()), jobs: arr(str()), notes: arr(str()), markups: arr(str()), bench: arr(str()), scenes: arr(str()), boot: str(), preferences: str() },
@@ -89,6 +89,14 @@ export const Review = studio.thing('review', {
     contribute: { for: 'people', label: messages.message('pin'), gives: ['read', 'pin', 'ask', 'addNote', 'addMarkup', 'removeMarkup', 'sendMarkups', 'addBench', 'removeBench', 'publishScene', 'removeScene'], atLeast: participant }
   }
 });
+
+// Keep v1's stored scene value intact. Older pages must reopen to bind new snapshots.
+export const Review = ReviewV1.evolve(e => e
+  .addState('timeline', arr(str()))
+  .addMethod('logIteration', str({ min:2, max:8192 }), str())
+  .changeTick('read', { gives: ['questions', 'jobs', 'notes', 'markups', 'bench', 'scenes', 'boot', 'preferences', 'timeline'] })
+  .changeTick('publish', { gives: ['read', 'publishScene', 'logIteration'] })
+  .changeTick('contribute', { gives: ['read', 'pin', 'ask', 'addNote', 'addMarkup', 'removeMarkup', 'sendMarkups', 'addBench', 'removeBench', 'publishScene', 'removeScene', 'logIteration'] }));
 
 // The transcript gets a reference, not a permanent second copy of a person's question.
 export type Asked = { version: 1; review: IdOf<typeof Review>; index: number; binding: string };

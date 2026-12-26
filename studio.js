@@ -7,7 +7,7 @@ import { noteRow, openComparison } from './notebook.js';
 import { makePin, inspectPin, questionText } from './review.js';
 import { MAX_MARKUPS, inspectMarkup, makeMarkup, markupRow } from './markup.js';
 import { explorer } from './catalog.js';
-import { caddyToScene, MAX_SCENES, SCENE_CHAT_PROMPT_EXAMPLE, inspectScene, sceneRow } from './scene.js';
+import { caddyToScene, SCENE_CHAT_PROMPT_EXAMPLE } from './scene.js';
 import { parseStlBytes, stlItemsToScene } from './stl.js';
 import { createScene3D } from './view3d.js';
 import { renderGuideExplorer, renderCompartmentsExplorer } from './explorer.js';
@@ -16,6 +16,9 @@ import { MAX_BENCH, benchRow, inspectBench } from './bench.js';
 import { renderBenchPanel } from './bench-panel.js';
 import { renderMemoryPanel } from './memory-panel.js';
 import { renderChecksPanel } from './checks-panel.js';
+
+import { activeSnapshots, appendIteration, evolution } from './evolution.js';
+import { renderEvolution, renderTesting, renderProjectKnowledge, renderViewPicker } from './evolution-panel.js';
 
 const symbols = {
   compare: 'M4 4h6v16H4z M14 4h6v16h-6z',
@@ -58,17 +61,17 @@ function layout(native) {
     <header class="es-top"><div class="es-width">
       <div class="es-brand"><span>${glyph('layers')}</span>Engineering Studio</div>
       <nav aria-label="Studio workflow"><button data-do="review" aria-current="page">${glyph('cube')}Design</button>
-        <button data-do="questions">${glyph('pin')}Decisions <span data-el="count">0</span></button>
-        <button data-do="bench">${glyph('bench')}Bench <span data-el="benchCount">0</span></button>
-        <button data-do="memory">${glyph('memory')}Memory</button>
-        <button data-do="agents">${glyph('controls')}Checks</button></nav>
-      <div class="es-status"><i></i>${native ? 'Pi Roam' : 'Offline review'}</div>
+        <button data-do="evolution">${glyph('layers')}Evolution</button>
+        <button data-do="bench">${glyph('bench')}Testing <span data-el="benchCount">0</span></button>
+        <button data-do="memory">${glyph('memory')}Knowledge</button></nav>
+      <div class="es-status"><i></i>${native ? 'Pi Roam' : 'Offline · example'}</div>
     </div></header>
     <div class="es-width es-sheet">
       <div class="es-product-bar" data-el="productBar" role="group" aria-label="Active models and reference studies">
         <button type="button" class="es-product-new" data-do="newModel">+ New from chat</button>
         <button type="button" class="es-product-stl" data-do="openStl">${glyph('upload')}Import STL</button>
-        <span class="es-product-custom" data-el="customScenes"></span>
+        <button type="button" data-do="agents">${glyph('controls')}Checks</button>
+        <button type="button" data-do="questions">${glyph('pin')}Pinned questions <span data-el="count">0</span></button>
         <details class="es-ref-menu" data-el="refMenu">
           <summary>Reference studies</summary>
           <div class="es-ref-list">
@@ -77,6 +80,7 @@ function layout(native) {
             <button type="button" data-product="compartments" aria-pressed="false">One drawer vs two <span>18 cases</span></button>
           </div>
         </details>
+        <div class="es-product-custom" data-el="customScenes"></div>
       </div>
       <aside class="es-welcome" data-el="welcome">
         <div><strong>Engineering Workbench</strong><span>Ask chat to publish a moving 3D model, import real <code>.stl</code> parts, or click <b>3D Motion</b> + <b>Markup</b> below to annotate geometry.</span></div>
@@ -88,6 +92,9 @@ function layout(native) {
       </aside>
       <div data-el="explorerView" hidden></div>
       <div data-el="sceneView" hidden></div>
+      <div data-el="evolutionView" hidden></div>
+      <div data-el="testingView" hidden></div>
+      <div data-el="projectKnowledge" hidden></div>
       <div data-el="benchView" hidden></div>
       <div data-el="memoryView" hidden></div>
       <div data-el="agentsView" hidden></div>
@@ -129,7 +136,7 @@ function layout(native) {
         </div>
       </section>
       </div>
-      <footer><span>Motion Lab <span class="es-fade">/</span> Synthetic study</span><span>Planar statics only · Not a physical test</span></footer>
+      <footer data-el="studyFooter"><span>Motion Lab <span class="es-fade">/</span> Synthetic study</span><span>Planar statics only · Not a physical test</span></footer>
     </div>
     <input type="file" hidden accept="application/json,.json" data-el="import">
     <input type="file" hidden multiple accept=".stl,model/stl,application/sla" data-el="importStl">
@@ -143,9 +150,9 @@ function layout(native) {
 /** Mount the same interface in a native thing or a standalone document.
  * @param {HTMLElement} root
  * @param {{reviewId?: string | null, station?: { model:string, models:string[] },
- *   lastDesign?: {read: () => DesignChoice | null, set: (choice: DesignChoice) => void}}} options
+ *   previewRows?: string[], lastDesign?: {read: () => DesignChoice | null, set: (choice: DesignChoice) => void}}} options
  */
-export function mount(root, {reviewId = null, station = undefined, lastDesign} = {}) {
+export function mount(root, {reviewId = null, station = undefined, lastDesign, previewRows} = {}) {
   const native = !!reviewId;
   const prefix = 'es-' + crypto.randomUUID() + '-';
   root.innerHTML = layout(native);
@@ -161,7 +168,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
   const shell = root.firstElementChild;
   const action = key => shell.querySelector(`[data-do="${key}"]`);
   const modal = root.querySelector('dialog');
-  const book = packet.engineering;
+  const referenceBook = packet.engineering;
   const controls = controlCentre();
   let view = initial(), rows = [], pending = false, active = true, timer, draft, savedSnapshot, selectedIndex, ask;
   let save = native ? null : async raw => {
@@ -191,59 +198,54 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
   let explorerApi = null, scenePanelApi = null;
   let sceneRows = [], runtimeScenes = new Map();
   let welcomeDismissed = false;
-  let publishScene = native ? null : async raw => {
-    const canonical = sceneRow(JSON.parse(raw));
-    const id = inspectScene(canonical).scene.id;
-    const idx = sceneRows.findIndex(r => { try { return inspectScene(r).scene.id === id; } catch { return false; } });
-    if (idx >= 0) sceneRows[idx] = canonical;
-    else {
-      if (sceneRows.length >= MAX_SCENES) throw Error(`This preview holds ${MAX_SCENES} custom 3D scenes.`);
-      sceneRows.push(canonical);
+  let book = evolution([]), historyError = false;
+  const currentView = () => book.byKey.get(activeSceneId);
+  function previewAppend(input) {
+    const next = appendIteration(sceneRows,input,'preview',Date.now());
+    if (next.raw) {
+      sceneRows.push(next.raw);
+      book = evolution(sceneRows);
+      renderProductBar();
+      if (input.action !== 'publish') { scenePanelApi?.syncHistory(book,currentView()); refreshPanels(); }
     }
-    return id;
-  };
-  let removeScene = native ? null : async id => {
-    sceneRows = sceneRows.filter(r => { try { return inspectScene(r).scene.id !== id; } catch { return false; } });
-  };
+    return next.result;
+  }
+  let logIteration = native ? null : async input => previewAppend(input);
+  let publishScene = native ? null : async raw => previewAppend({action:'publish',scene:JSON.parse(raw)});
   let addBench = native ? null : async input => {
     const raw = benchRow(input);
     if (benchRows.length >= MAX_BENCH) throw Error(`This preview holds ${MAX_BENCH} bench drafts.`);
     if (!benchRows.some(r => inspectBench(r).entry.id === input.id)) benchRows.push(raw);
-    el.benchCount.textContent = String(benchRows.length);
+    el.benchCount.textContent = String(benchRows.length + book.notes.length);
   };
   let removeBench = native ? null : async id => {
     benchRows = benchRows.filter(r => { try { return inspectBench(r).entry.id !== id; } catch { return false; } });
-    el.benchCount.textContent = String(benchRows.length);
+    el.benchCount.textContent = String(benchRows.length + book.notes.length);
   };
   let activeScreen = 'review';
   let awaitingDesign = true;
   let activeProduct = 'caddy', activeSceneId = null, viewMode = '2d', caddy3d = null;
-  function parsedScenes() {
-    const out = [];
-    for (const sc of runtimeScenes.values()) out.push(sc);
-    for (const raw of sceneRows) {
-      try {
-        const sc = inspectScene(raw).scene;
-        if (!runtimeScenes.has(sc.id)) out.push(sc);
-      } catch { /* ignore invalid entries */ }
-    }
-    return out;
+  const openSnapshot = key => switchProduct('scene',key);
+  function iterationState() {
+    return { book, native, active: currentView(), focus:activeSceneId, local:runtimeScenes, open:openSnapshot,
+      questions:list, measurements:()=>setNav('measurements'), fail, download,
+      save: logIteration && !historyError ? async input => {
+        if (!active || !logIteration || historyError) throw Error('Reopen the review to check access.');
+        const result = await logIteration(input);
+        notify(input.action === 'feedback' ? `${result} · Note saved to Testing` : 'View history updated.');
+        return result;
+      } : null };
+  }
+  function refreshPanels() {
+    if (activeScreen === 'evolution') renderEvolution(el.evolutionView,iterationState());
+    if (activeScreen === 'bench') renderTesting(el.testingView,iterationState());
+    if (activeScreen === 'memory') renderProjectKnowledge(el.projectKnowledge,iterationState());
+    if (historyError) notify('History cannot be verified. Changes are disabled. Reopen this review.');
   }
   function renderProductBar() {
-    el.customScenes.replaceChildren();
-    const list = parsedScenes();
-    for (const sc of list) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'es-product-scene';
-      btn.dataset.customScene = sc.id;
-      btn.setAttribute('aria-pressed', String(activeProduct === 'scene' && activeSceneId === sc.id));
-      const dot = document.createElement('i');
-      const rev = document.createElement('span');
-      rev.textContent = sc.revision;
-      btn.append(dot, document.createTextNode(sc.title + ' '), rev);
-      el.customScenes.append(btn);
-    }
+    renderViewPicker(el.customScenes,iterationState());
+    el.benchCount.textContent = String(benchRows.length + book.notes.length);
+    el.studyFooter.hidden = activeScreen !== 'review' || activeProduct !== 'caddy';
     for (const btn of root.querySelectorAll('[data-product]')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.product === activeProduct));
     }
@@ -257,10 +259,11 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
   }
   function setNav(screen) {
     activeScreen = screen;
-    for (const k of ['review', 'bench', 'memory', 'agents']) {
+    const tab = screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
+    for (const k of ['review', 'evolution', 'bench', 'memory']) {
       const btn = action(k);
-      if (btn) btn.toggleAttribute('aria-current', k === screen);
-      if (btn && k === screen) btn.setAttribute('aria-current', 'page');
+      if (btn) btn.toggleAttribute('aria-current', k === tab);
+      if (btn && k === tab) btn.setAttribute('aria-current', 'page');
     }
     const onReview = screen === 'review';
     el.productBar.hidden = !onReview;
@@ -268,14 +271,20 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     el.caddySheet.hidden = !onReview || activeProduct !== 'caddy';
     el.explorerView.hidden = !onReview || (activeProduct !== 'guide' && activeProduct !== 'compartments');
     el.sceneView.hidden = !onReview || activeProduct !== 'scene';
-    el.benchView.hidden = screen !== 'bench';
+    el.evolutionView.hidden = screen !== 'evolution';
+    el.testingView.hidden = screen !== 'bench';
+    el.projectKnowledge.hidden = screen !== 'memory';
+    el.studyFooter.hidden = !onReview || activeProduct !== 'caddy';
+    el.benchView.hidden = screen !== 'measurements';
     el.memoryView.hidden = screen !== 'memory';
     el.agentsView.hidden = screen !== 'agents';
-    if (!onReview) caddy3d?.pause();
-    if (screen === 'bench') {
+    if (!onReview) { caddy3d?.pause(); scenePanelApi?.pause?.(); }
+    else { scenePanelApi?.resize?.(); caddy3d?.resize?.(); }
+    refreshPanels();
+    if (screen === 'measurements') {
       benchPanelApi = renderBenchPanel(el.benchView, {
         rows: () => benchRows,
-        activeFacts: facts(),
+        activeFacts: facts(), snapshot:currentView()?.key,
         onAdd: addBench,
         onRemove: removeBench,
         onDownload: download,
@@ -298,7 +307,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       });
     } else if (screen === 'agents') {
       const scene = activeProduct === 'caddy' ? caddyToScene(packet, view, facts())
-        : activeProduct === 'scene' ? parsedScenes().find(s => s.id === activeSceneId) : null;
+        : activeProduct === 'scene' ? currentView()?.scene || runtimeScenes.get(activeSceneId) : null;
       renderChecksPanel(el.agentsView, {
         scene,
         onOpenMemory: () => setNav('memory'),
@@ -311,8 +320,9 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       });
     }
   }
-  function switchProduct(next, customId = null) {
+  function switchProduct(next, customId = null, keepScreen = false) {
     if (!active) return;
+    const pose = activeProduct === 'scene' && next === 'scene' && currentView() && currentView().scene.id === book.byKey.get(customId)?.scene.id ? scenePanelApi?.pose?.() : null;
     awaitingDesign = false;
     explorerApi?.destroy?.();
     explorerApi = null;
@@ -322,10 +332,10 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     activeSceneId = next === 'scene' ? customId : null;
     if (el.refMenu) el.refMenu.open = false;
     renderProductBar();
-    if (activeScreen !== 'review') setNav('review');
+    if (activeScreen !== 'review' && !keepScreen) setNav('review');
     el.caddySheet.hidden = activeProduct !== 'caddy';
     el.explorerView.hidden = activeProduct !== 'guide' && activeProduct !== 'compartments';
-    el.sceneView.hidden = activeProduct !== 'scene';
+    el.sceneView.hidden = activeScreen !== 'review' || activeProduct !== 'scene';
     const explorerHooks = {
       getMarkups: parsedMarkups,
       onCreateMarkup(spec) {
@@ -338,10 +348,12 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     } else if (activeProduct === 'compartments') {
       explorerApi = renderCompartmentsExplorer(el.explorerView, explorer, explorerHooks);
     } else if (activeProduct === 'scene') {
-      const sc = parsedScenes().find(s => s.id === activeSceneId);
+      const item = currentView();
+      const sc = item?.scene || runtimeScenes.get(activeSceneId);
+      const snapshot = activeSceneId;
       if (!sc) { switchProduct('caddy'); return; }
       scenePanelApi = renderScenePanel(el.sceneView, {
-        scene: sc,
+        scene: sc, item, book, pose, onOpen: openSnapshot,
         getMarkups: parsedMarkups,
         onCreateMarkup(spec) {
           if (!addMarkup) { fail(Error('Only contributors can add 3D callouts.')); return; }
@@ -352,24 +364,17 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
           if (pending) return;
           pending = true;
           try {
-            await sendMarkups({ scene: sc.id });
+            await sendMarkups({ scene: snapshot });
             notify(`Sent 3D markups on "${sc.title}" to chat — check the conversation!`);
           } finally { pending = false; }
         } : null,
         onDropStl: files => loadStlFiles(files),
-        onRemoveScene: (runtimeScenes.has(sc.id) || removeScene) ? async id => {
-          if (runtimeScenes.has(id)) runtimeScenes.delete(id);
-          else if (removeScene) await removeScene(id);
+        onRemoveScene: !item ? async id => {
+          runtimeScenes.delete(id);
           if (activeProduct === 'scene' && activeSceneId === id) switchProduct('caddy');
           else renderProductBar();
         } : null,
-        onOpenBench: s => {
-          setNav('bench');
-          const prodSel = el.benchView.querySelector('[name=product]');
-          const revInp = el.benchView.querySelector('[name=revision]');
-          if (prodSel) prodSel.value = 'other';
-          if (revInp) revInp.value = `${s.id}-${s.revision}`;
-        },
+        onOpenBench: () => setNav('bench'),
         onDownload: download,
         onNotify: notify,
         onFail: fail,
@@ -380,7 +385,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       render();
     }
     // Local STL views disappear on unmount; keep the last design we can actually reopen.
-    if (!runtimeScenes.has(activeSceneId)) lastDesign?.set(activeSceneId ? { scene: activeSceneId } : activeProduct);
+    if (!runtimeScenes.has(activeSceneId)) lastDesign?.set(activeSceneId ? { scene: currentView()?.scene.id || activeSceneId } : activeProduct);
   }
   async function loadStlFiles(fileList) {
     const files = [...(fileList || [])].filter(f => f && f.name.toLowerCase().endsWith('.stl'));
@@ -621,7 +626,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     timer = setTimeout(()=>{el.toast.hidden=true;},4500);
   }
   function illustrate(target, selection, suffix='large-') {
-    const state = { variant: book.caddy_options.indexOf(selection.option), force: selection.sample, labels: selection.labels };
+    const state = { variant: referenceBook.caddy_options.indexOf(selection.option), force: selection.sample, labels: selection.labels };
     // Only trusted Motion Lab geometry. Never interpolate question text into markup.
     const id = prefix + (target === el.drawing ? 'main-' : suffix);
     target.innerHTML = caddyView(state,770,400).replaceAll('id="',`id="${id}`).replaceAll('url(#',`url(#${id}`);
@@ -677,7 +682,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       button.setAttribute('aria-pressed', String(view[button.dataset.field]) === button.dataset.value);
     }
     for (const button of root.querySelectorAll('[data-part]')) button.setAttribute('aria-pressed',view.part===button.dataset.part);
-    const member = book.caddy.members[view.part];
+    const member = referenceBook.caddy.members[view.part];
     el.role.textContent = member.revision + ' · ' + member.role;
     el.anchor.hidden = !anchor;
     if (anchor) {
@@ -725,7 +730,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     dialog('Job history unavailable','<p>The saved worker records do not match this review. Checks and changes are blocked. Keep the original review and inspect its store. No jobs were replayed.</p>');
   }
   function list() {
-    dialog('Decisions & Snapshots', `<div class="es-r2-pills es-dec-tabs">
+    dialog('Pinned questions & comparisons', `<div class="es-r2-pills es-dec-tabs">
       <button type="button" aria-pressed="true">Snapshots (${rows.length})</button>
       <button type="button" data-do="compare" aria-pressed="false">Compare A / B →</button>
     </div><p class="es-help"></p><div class="es-pins"></div>`);
@@ -828,6 +833,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
   async function run(key) {
     if (key==='reset') view=initial();
     else if (key==='review') return setNav('review');
+    else if (key==='evolution') { setNav('evolution'); return; }
     else if (key==='bench') { setNav('bench'); return; }
     else if (key==='memory') { setNav('memory'); return; }
     else if (key==='view3d') {
@@ -889,7 +895,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
           <li><strong>Create from chat:</strong> Ask your chat model to design a part or mechanism and publish it directly into this Review with <code>publish-scene</code>.</li>
           <li><strong>Inspect in 3D + Motion:</strong> Drag to orbit, click <em>Play motion</em> to watch parts move together, or click <em>Explode</em> to inspect internal clearances.</li>
           <li><strong>Mark up areas in 3D:</strong> Click <em>Markup 3D</em>, click any face or drag a box over a problem area, and type what to change.</li>
-          <li><strong>Iterate &amp; bench test:</strong> Tell chat <em>"Read my 3D markups and publish r2"</em>, then log real print measurements in <em>Bench</em>.</li>
+          <li><strong>Iterate &amp; bench test:</strong> Tell chat <em>"Read my 3D markups and publish r2"</em>, then log real print measurements in <em>Testing</em>.</li>
         </ol>
         <label>Starter prompt to paste into chat<textarea rows="5" readonly></textarea></label>
         <div class="es-actions">
@@ -943,7 +949,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
         checks: [
           { label: 'Stop clearance at 24 mm', value: '1.2 mm', status: 'pass', note: 'Illustrative demo — verify in Python CAD' },
           { label: 'Side wall running gap', value: '0.35 mm', status: 'warn', note: 'Confirm PETG shrinkage on test coupon' },
-          { label: 'Bench retention test', value: 'Not run', status: 'unknown', note: 'Print & log in Bench tab' },
+          { label: 'Bench retention test', value: 'Not run', status: 'unknown', note: 'Report test results in chat' },
         ],
         forces: [{ label: 'Finger push 3 N', origin: [66, 0, 20], vector: [18, 0, 0], color: '#d95d16', attachTo: 'carriage' }],
         markers: [{ label: 'Catch nose', pos: [60, 0, 20], plumbToZ: 10, color: '#d97706', attachTo: 'catch' }],
@@ -952,7 +958,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       const id = await publishScene(JSON.stringify(demo));
       modal.close();
       renderProductBar();
-      switchProduct('scene', id);
+      switchProduct('scene', book.latest.get(id)?.key || id);
       notify('Loaded sample moving latch — click Play motion or Markup 3D!');
       return;
     }
@@ -1079,7 +1085,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
         <details><summary>Source and exact result</summary><pre></pre></details>`);
       el.detail.firstChild.textContent = summary(pin);
       el.detail.querySelector('.es-feedback p').textContent = result.reason;
-      el.detail.querySelector('pre').textContent = JSON.stringify({selection,...result,source:book.caddy.sources.assembly},null,2);
+      el.detail.querySelector('pre').textContent = JSON.stringify({selection,...result,source:referenceBook.caddy.sources.assembly},null,2);
       return;
     } else if (key==='download' || key==='save') {
       const raw = savedSnapshot ?? JSON.stringify(makePin(packet,draft,el.detail.querySelector('textarea').value.trim()));
@@ -1134,7 +1140,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
             if (activeProduct !== 'caddy') switchProduct('caddy');
             else render();
             caddy3d?.focusMarkup(m);
-          } else if (parsedScenes().some(s => s.id === m.scene)) {
+          } else if (book.byKey.has(m.scene) || runtimeScenes.has(m.scene)) {
             switchProduct('scene', m.scene);
             scenePanelApi?.focusMarkup(m);
           } else if (m.scene.startsWith('guide:')) {
@@ -1288,10 +1294,15 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
         } catch { /* fall through to pin restore */ }
         if (maybeScene) {
           if (!publishScene) throw Error('Read only: cannot import scenes.');
+          const old = book.latest.get(maybeScene.id?.trim?.());
+          if (old && !maybeScene.evolution?.previous) {
+            if (!window.confirm(`Append a revision to ${old.scene.title} (${old.key})? The previous snapshot will be kept.`)) return;
+            maybeScene.evolution = {...maybeScene.evolution,previous:old.key};
+          }
           const id = await publishScene(JSON.stringify(maybeScene));
           if (modal.open) modal.close();
           renderProductBar();
-          switchProduct('scene', id);
+          switchProduct('scene', book.latest.get(id)?.key || id);
           notify(`Imported 3D scene "${maybeScene.title}".`);
         } else {
           restore(raw);
@@ -1300,6 +1311,11 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
     } catch(error) { fail(error); }
   },options);
   render();
+  if (!native && previewRows?.length) {
+    sceneRows = [...previewRows]; book = evolution(sceneRows);
+    const first = activeSnapshots(book)[0];
+    if (first) openSnapshot(first.key);
+  }
   return {
     reopen(index) {
       try {
@@ -1328,42 +1344,48 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign} =
       explorerApi?.refresh?.();
       scenePanelApi?.refresh?.();
     },
-    syncScenes(saved, onPublish, onRemove) {
-      const prevIds = new Set(parsedScenes().map(s => s.id));
-      const hadInitial = sceneRows.length > 0;
-      sceneRows = [...saved];
+    syncScenes(saved, onPublish, onLog) {
+      const changed = sceneRows.length !== saved.length || saved.some((raw,i) => raw !== sceneRows[i]) || Boolean(onLog) !== Boolean(logIteration);
       publishScene = onPublish;
-      removeScene = onRemove;
+      logIteration = onLog;
+      if (!changed && !awaitingDesign && !historyError) return;
+      const old = book;
+      const selected = currentView();
+      try { book = evolution(saved); historyError = false; }
+      catch { book = evolution([]); historyError = true; logIteration = publishScene = null; }
+      sceneRows = [...saved];
       renderProductBar();
-      const now = parsedScenes();
-      // The initial list is not a batch of new publications. Resolve the reader's choice
-      // once, by ID, against the current Review; a later sync must not steal focus.
+      const now = activeSnapshots(book);
       if (awaitingDesign) {
         const choice = lastDesign?.read();
         if (typeof choice === 'string') return switchProduct(choice);
-        if (now.length) return switchProduct('scene', now.find(s => s.id === choice?.scene)?.id ?? now[0].id);
-        awaitingDesign = Boolean(choice); // A remembered scene may still be loading.
+        if (now.length) return openSnapshot(now.find(item => item.scene.id === choice?.scene)?.key ?? now[0].key);
+        awaitingDesign = Boolean(choice);
+        if (historyError) refreshPanels();
         return;
       }
-      if (activeProduct === 'scene' && activeSceneId) {
-        const updated = now.find(s => s.id === activeSceneId);
-        if (updated) scenePanelApi?.refresh?.(updated);
-        else switchProduct('caddy');
-      } else {
-        const newest = now.find(s => !prevIds.has(s.id));
-        if (newest && (hadInitial || saved.length > prevIds.size)) {
-          // Auto-open brand-new 3D models published from chat straight into the 3D Motion & Markup viewport!
-          switchProduct('scene', newest.id);
-          notify(`Opened new 3D model "${newest.title}" (${newest.revision}) — play motion or click Markup 3D!`);
+      if (selected) {
+        const head = book.latest.get(selected.scene.id);
+        const next = old.latest.get(selected.scene.id) === selected && activeScreen === 'review' ? head : currentView();
+        if (!next) {
+          switchProduct('caddy');
+        } else if (next.key !== selected.key || JSON.stringify(next.scene) !== JSON.stringify(selected.scene)) {
+          switchProduct('scene',next.key,true);
+        } else {
+          scenePanelApi?.syncHistory(book,next);
         }
+      } else if (activeProduct !== 'scene' && activeScreen === 'review') {
+        const newest = now.find(i => !old.latest.has(i.scene.id));
+        if (newest) openSnapshot(newest.key);
       }
+      refreshPanels();
     },
     syncBench(saved, onAdd, onRemove) {
       benchRows = [...saved];
       addBench = onAdd;
       removeBench = onRemove;
-      el.benchCount.textContent = String(benchRows.length);
-      if (activeScreen === 'bench' && benchPanelApi) benchPanelApi.refresh();
+      el.benchCount.textContent = String(benchRows.length + book.notes.length);
+      if (activeScreen === 'measurements' && benchPanelApi) benchPanelApi.refresh();
     },
     syncJobs(panel, journal, boot, invoke, controls) {
       kit = boot ? {panel,journal:journal.map(raw=>JSON.parse(raw)),boot,invoke,controls} : null;

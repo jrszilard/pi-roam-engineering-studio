@@ -64,6 +64,17 @@ test('the agent inspects the original pin, not the most recent reach', async t =
     });
     const code = `
       const pub = await tools.lakeshore__engineering__review__publish_scene({sceneJson:${JSON.stringify(newScene)}});
+      const grouped = await tools.lakeshore__engineering__review__organize_views({review:pub.review,expected:1,keys:['chat-latch'],project:'Bench demo',version:'v1'});
+      const feedback = await tools.lakeshore__engineering__review__record_feedback({review:pub.review,snapshot:'chat-latch',kind:'test',words:'The arm rubs.',issue:'Arm rubs'});
+      const history = await tools.lakeshore__engineering__review__list_evolution({review:pub.review});
+      const updated = JSON.parse(${JSON.stringify(newScene)});
+      updated.revision = 'r2'; updated.parts[1].boxes[0][3] = 56;
+      updated.evolution = {project:'Bench demo',version:'v2',previous:'chat-latch',change:'Shortened arm 2 mm'};
+      await tools.lakeshore__engineering__review__publish_scene({review:pub.review,sceneJson:JSON.stringify(updated)});
+      const after = JSON.parse((await tools.lakeshore__engineering__review__list_evolution({review:pub.review,snapshot:'chat-latch:2'})).result)[0];
+      await tools.lakeshore__engineering__review__record_feedback({review:pub.review,kind:'test',snapshot:'chat-latch:2',words:'The shorter arm moves freely.',observed:'Free movement',retestOf:'F1',outcome:'reported-fixed',evidence:'Sample B'});
+      const retested = JSON.parse((await tools.lakeshore__engineering__review__list_evolution({review:pub.review})).result)[0];
+      const loop = {open:after.openIssues,tip:after.scene.parts[1].shapes[0].max[0],closed:retested.openIssues,evidence:retested.feedback[1].evidence};
       const scenes = await tools.lakeshore__engineering__review__list_scenes({});
       const single = await tools.lakeshore__engineering__review__inspect({review:${JSON.stringify(review)},index:0});
       const all = await tools.lakeshore__engineering__review__list_pins({});
@@ -73,18 +84,25 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       const prods = await tools.lakeshore__engineering__review__list_products({});
       const guide = await tools.lakeshore__engineering__review__list_products({product:'guide'});
       const comps = await tools.lakeshore__engineering__review__list_products({product:'compartments'});
-      return { pub, scenes, single, all, marks, bench, mem, prods, guide, comps };
+      return { pub, grouped, feedback, history, loop, scenes, single, all, marks, bench, mem, prods, guide, comps };
     `;
     agent.respond([
       fauxAssistantMessage([fauxToolCall('codemode', { code })], { stopReason: 'toolUse' }),
       fauxAssistantMessage([fauxText('Inspected')]),
     ]);
-    assert.equal((await agent.ask('Walk through my pinned questions and callouts.', context)).status, 'done');
+    assert.equal((await agent.ask('Walk through my pinned questions and callouts. The arm rubs. The shorter arm moves freely.', context)).status, 'done');
     const rawText = agent.results()[0]!.text;
     const jsonStart = rawText.indexOf('{');
     assert(jsonStart >= 0, rawText);
     const out = JSON.parse(rawText.slice(jsonStart));
     assert.equal(out.pub.sceneId, 'chat-latch');
+    assert.equal(out.grouped.result,'saved');
+    assert.equal(out.feedback.result,'F1');
+    assert.deepEqual(out.loop,{open:['F1'],tip:56,closed:[],evidence:'Sample B'});
+    const history = JSON.parse(out.history.result)[0];
+    assert.equal(history.snapshots[0].project,'Bench demo');
+    assert.deepEqual(history.openIssues,['F1']);
+    assert.equal(history.feedback[0].by,'chat');
     const sceneList = JSON.parse(out.scenes.result);
     assert.equal(sceneList[0].scenes.length, 1);
     assert.equal(sceneList[0].scenes[0].id, 'chat-latch');
