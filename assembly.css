@@ -1,0 +1,765 @@
+/* Scoped light DOM. Imported by the web facet; no inline script, remote asset or style tag. */
+.es-assembly {
+  container: assembly / inline-size;
+  --ax-line: #d6e1e7;
+  --ax-sea: #006e66;
+  --ax-muted: #556979;
+  color: #162c3b;
+  font:
+    14px/1.42 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 0 0 18px;
+  min-width: 0;
+}
+.es-assembly * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.es-assembly [hidden] {
+  display: none !important;
+}
+.es-assembly :is(h2, h3, p, button) {
+  margin: 0;
+  color: inherit;
+  letter-spacing: normal;
+}
+.es-assembly h2 {
+  font-weight: 720;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.55px;
+}
+.es-assembly h3 {
+  font-weight: 680;
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.22px;
+}
+.es-assembly p,
+.es-assembly details {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--ax-muted);
+  overflow-wrap: anywhere;
+}
+.es-assembly summary {
+  color: var(--ax-sea);
+  cursor: pointer;
+  font-weight: 620;
+}
+.es-assembly small {
+  font-size: 12px;
+  color: var(--ax-muted);
+}
+.es-assembly .ax-over {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--ax-muted);
+}
+.es-assembly button,
+.es-assembly-link button {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
+  background: white;
+  color: #193849;
+  border: 1px solid var(--ax-line, #d6e1e7);
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 7px;
+  text-align: center;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.es-assembly button:focus-visible,
+.es-assembly-link button:focus-visible {
+  outline: 3px solid #169786;
+  outline-offset: 2px;
+}
+.es-assembly button:hover,
+.es-assembly-link button:hover {
+  background: #eef7f6;
+  border-color: #b1c9ca;
+}
+.es-assembly button[aria-pressed='true'] {
+  color: var(--ax-sea);
+  background: #e5f6f1;
+  border-color: #8ecdc0;
+}
+.es-assembly .ax-small {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.es-assembly .ax-link {
+  color: var(--ax-sea);
+  font-size: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.es-assembly .ax-link:hover {
+  text-decoration: underline;
+}
+.es-assembly .ax-flex,
+.es-assembly-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.es-assembly .ax-split,
+.es-assembly-link {
+  justify-content: space-between;
+}
+.es-assembly .ax-heading {
+  margin-top: 5px;
+}
+.es-assembly .ax-focus {
+  margin: 10px 0;
+}
+.es-assembly .ax-current {
+  font-size: 12px;
+  background: #fff3e1;
+  border: 1px solid #edceaa;
+  color: #95511d;
+  border-radius: 24px;
+  padding: 6px 11px;
+  gap: 7px;
+}
+.es-assembly .ax-current i {
+  background: #ec7f28;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+.es-assembly .ax-set {
+  display: flex;
+  align-items: stretch;
+  background: #e9eff2;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+.es-assembly .ax-set button {
+  background: none;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--ax-muted);
+}
+.es-assembly .ax-set button[aria-pressed='true'] {
+  box-shadow: 0 1px 3px #172e3812;
+  background: white;
+  border-color: #d8e4e9;
+  color: var(--ax-sea);
+}
+.es-assembly .ax-set button:hover {
+  background: #ffffffad;
+}
+.es-assembly .ax-panel,
+.es-assembly .ax-info,
+.es-assembly .ax-view,
+.es-assembly .ax-history > section,
+.es-assembly-link {
+  border: 1px solid var(--ax-line, #d6e1e7);
+  border-radius: 12px;
+  padding: 14px;
+  background: white;
+  box-shadow: 0 2px 4px #102b3a04;
+}
+.es-assembly .ax-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 24%);
+  align-items: center;
+  gap: 0;
+  margin-top: 9px;
+}
+.es-assembly .ax-inputs {
+  display: grid;
+  grid-auto-rows: 1fr;
+  min-width: 0;
+}
+.es-assembly .ax-branch {
+  display: flex;
+  align-items: stretch;
+  min-height: 46px;
+}
+.es-assembly .ax-branch svg {
+  flex: 0 0 13%;
+  width: 13%;
+  overflow: visible;
+  align-self: stretch;
+  height: auto;
+  pointer-events: none;
+}
+.es-assembly .ax-parts {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid #dde6eb;
+  border-radius: 9px;
+  background: #fafcfd;
+  margin: 3px 0;
+  flex-wrap: wrap;
+  z-index: 1;
+}
+.es-assembly .ax-source-0 {
+  color: #7753b8;
+}
+.es-assembly .ax-source-1 {
+  color: #ac632e;
+}
+.es-assembly .ax-source-2 {
+  color: #2372ad;
+}
+.es-assembly .ax-source-3 {
+  color: #00776a;
+}
+.es-assembly .ax-source-4 {
+  color: #ac5069;
+}
+.es-assembly .ax-source-5 {
+  color: #464d9a;
+}
+.es-assembly .ax-parts button {
+  position: relative;
+  padding: 5px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.es-assembly .ax-parts button span {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.es-assembly .ax-parts .ax-stamp {
+  color: inherit;
+  background: none;
+  border-color: currentColor;
+  font-weight: 700;
+}
+.es-assembly .ax-parts button[aria-pressed='true'] {
+  background: #fff2e2;
+  color: #a44b09;
+  border-color: #e89c58;
+}
+.es-assembly .ax-parts small {
+  margin-left: auto;
+  font-size: 11px;
+  padding-right: 4px;
+  color: inherit;
+  font-weight: 600;
+}
+.es-assembly .ax-pinmark:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ec802a;
+  box-shadow: 0 0 0 2px white;
+}
+.es-assembly .ax-output {
+  border: 1px solid #b7d9d3;
+  background: #f0faf7;
+  border-radius: 10px;
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  justify-items: start;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.es-assembly .ax-groups {
+  padding: 10px 1px;
+}
+.es-assembly .ax-groups button {
+  background: none;
+  border-color: transparent;
+  color: #314b60;
+  padding: 4px 7px;
+}
+.es-assembly .ax-groups button[aria-pressed='true'],
+.es-assembly .ax-groups button:hover {
+  background: #e1f0ed;
+  color: var(--ax-sea);
+}
+.es-assembly .ax-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(296px, 31%);
+  gap: 12px;
+  align-items: start;
+}
+.es-assembly .ax-view {
+  padding: 0;
+  overflow: hidden;
+}
+.es-assembly .ax-pad {
+  padding: 11px 13px;
+}
+.es-assembly .ax-camera {
+  gap: 3px;
+  padding: 0 12px 10px;
+}
+.es-assembly .ax-camera button {
+  padding: 4px 9px;
+  font-size: 12px;
+  border-color: transparent;
+  background: #f1f5f7;
+}
+.es-assembly .ax-camera button:hover {
+  background: #dcebe8;
+}
+.es-assembly .ax-camera button:nth-last-child(2) {
+  margin-left: auto;
+}
+.es-assembly .ax-camera button:nth-last-child(-n + 2) {
+  font-size: 15px;
+  padding: 2px 10px;
+}
+.es-assembly .ax-screen {
+  position: relative;
+  background-color: #eef4f7;
+  background-image: radial-gradient(#afc0c96b 0.85px, transparent 0.85px);
+  background-size: 17px 17px;
+  border-top: 1px solid var(--ax-line);
+  border-bottom: 1px solid var(--ax-line);
+}
+.es-assembly .ax-screen canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(340px, 42cqw, 465px);
+  cursor: grab;
+  touch-action: none;
+  z-index: 1;
+}
+.es-assembly[data-page='system'] .ax-screen canvas {
+  height: clamp(442px, 73cqw, 630px);
+}
+.es-assembly[data-page='system'] .ax-screen:before {
+  content: '';
+  position: absolute;
+  inset: 68.5% 0 0;
+  background: #f6f9fa;
+  border-top: 1px solid #d2dfe5;
+}
+.es-assembly .ax-inset {
+  z-index: 2;
+  position: absolute;
+  top: 68.5%;
+  bottom: 0;
+  left: 57%;
+  right: 4px;
+  display: flex;
+  align-items: start;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 10px;
+}
+.es-assembly .ax-inset b {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+}
+.es-assembly .ax-slider {
+  padding: 11px 11px 0;
+  gap: 10px;
+}
+.es-assembly .ax-slider input {
+  min-width: 35px;
+  flex: 1;
+  accent-color: var(--ax-sea);
+  margin: 0;
+}
+.es-assembly .ax-slider output {
+  font-size: 12px;
+  width: 34px;
+  text-align: right;
+  color: var(--ax-muted);
+}
+.es-assembly .ax-hint {
+  color: var(--ax-muted);
+  font-size: 12px;
+}
+.es-assembly .ax-hint b {
+  color: #1e4255;
+}
+.es-assembly .ax-selectors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0;
+}
+.es-assembly .ax-selectors button {
+  text-align: left;
+  justify-content: start;
+  font-size: 12px;
+}
+.es-assembly .ax-caution {
+  font-size: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #874210;
+  background: #fff5e5;
+  border: 1px solid #f0d4b3;
+}
+.es-assembly .ax-samples,
+.es-assembly .ax-trail {
+  margin: 10px 0 14px;
+  gap: 4px;
+}
+.es-assembly .ax-samples .ax-risk {
+  color: #a24a0e;
+}
+.es-assembly .ax-samples .ax-risk[aria-pressed='true'] {
+  background: #fff0e0;
+  border-color: #ecb481;
+}
+.es-assembly .ax-trail button {
+  display: block;
+  font-weight: 500;
+}
+.es-assembly .ax-trail span {
+  color: var(--ax-muted);
+}
+.es-assembly .ax-list {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0 11px;
+}
+.es-assembly .ax-pair {
+  display: flex;
+  gap: 3px;
+}
+.es-assembly .ax-pair button:first-child {
+  flex: 1;
+  justify-content: space-between;
+  text-align: left;
+  font-size: 12px;
+}
+.es-assembly .ax-pair b {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+}
+.es-assembly .ax-pair .ax-small {
+  font-size: 16px;
+  padding: 3px 10px;
+}
+.es-assembly .ax-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.es-assembly .ax-version {
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: left;
+  width: 100%;
+  margin-top: 7px;
+}
+.es-assembly .ax-version small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.es-assembly .ax-version > b {
+  padding: 5px 7px;
+  background: #edf2f6;
+  border-radius: 6px;
+}
+.es-assembly .ax-version[aria-pressed='true'] > b,
+.es-assembly .ax-primary,
+.es-assembly-link button {
+  background: #006e66;
+  color: white;
+  border-color: #006e66;
+}
+.es-assembly-link {
+  margin-bottom: 10px;
+  gap: 9px;
+}
+.es-assembly-link small {
+  display: block;
+  font-size: 12px;
+  color: #506979;
+}
+.es-assembly-link button:hover {
+  background: #005954;
+}
+.es-assembly .ax-primary:hover {
+  background: #005954;
+}
+@container assembly (max-width:920px) {
+  .es-assembly .ax-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .es-assembly .ax-selectors {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .es-assembly .ax-parts small {
+    display: none;
+  }
+  .es-assembly .ax-screen canvas {
+    height: clamp(300px, 47cqw, 410px);
+  }
+}
+@container assembly (max-width:755px) {
+  .es-assembly .ax-parts button span {
+    display: none;
+  }
+  .es-assembly .ax-parts button {
+    padding: 6px 8px;
+  }
+  .es-assembly .ax-heading h2 {
+    font-size: 17px;
+  }
+  .es-assembly .ax-panel {
+    padding: 11px;
+  }
+  .es-assembly .ax-output {
+    font-size: 14px;
+  }
+  .es-assembly .ax-branch svg {
+    width: 10%;
+    flex-basis: 10%;
+  }
+}
+@container assembly (max-width:550px) {
+  .es-assembly .ax-flow {
+    grid-template-columns: minmax(0, 1fr) 103px;
+  }
+  .es-assembly .ax-parts {
+    gap: 3px;
+    padding: 4px;
+  }
+  .es-assembly .ax-parts button {
+    font-size: 11px;
+    padding: 6px 4px;
+    gap: 2px;
+  }
+  .es-assembly .ax-parts .ax-stamp {
+    font-size: 11px;
+  }
+  .es-assembly .ax-output {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .es-assembly .ax-output small {
+    font-size: 11px;
+  }
+  .es-assembly .ax-set button {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .es-assembly .ax-groups {
+    gap: 3px;
+  }
+  .es-assembly .ax-groups small,
+  .es-assembly .ax-focus small {
+    display: none;
+  }
+  .es-assembly .ax-groups button {
+    font-size: 11.5px;
+  }
+  .es-assembly .ax-camera button {
+    padding: 4px 6px;
+    font-size: 11.5px;
+  }
+  .es-assembly .ax-inset b {
+    font-size: 13px;
+  }
+  .es-assembly .ax-inset small {
+    font-size: 11px;
+  }
+  .es-assembly .ax-inset {
+    gap: 3px;
+    padding: 4px;
+  }
+  .es-assembly .ax-inset .ax-over {
+    font-size: 9px;
+  }
+  .es-assembly .ax-selectors {
+    grid-template-columns: 1fr 1fr;
+  }
+  .es-assembly .ax-history {
+    gap: 6px;
+  }
+  .es-assembly .ax-history > section {
+    padding: 8px;
+  }
+  .es-assembly .ax-version {
+    padding: 7px 4px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .es-assembly .ax-version small {
+    font-size: 10px;
+  }
+  .es-assembly .ax-version > b {
+    padding: 3px;
+  }
+  .es-assembly .ax-heading .ax-set {
+    width: 100%;
+  }
+  .es-assembly .ax-heading .ax-set button {
+    flex: auto;
+  }
+  .es-assembly .ax-pad {
+    padding: 9px;
+  }
+  .es-assembly .ax-slider {
+    gap: 6px;
+  }
+  .es-assembly .ax-hint {
+    font-size: 11px;
+  }
+  .es-assembly .ax-summary h2 {
+    font-size: 15px;
+  }
+  .es-assembly .ax-summary p {
+    font-size: 12px;
+  }
+}
+@container assembly (max-width:391px) {
+  .es-assembly .ax-parts .ax-stamp {
+    padding: 4px;
+  }
+  .es-assembly .ax-branch svg {
+    flex-basis: 8%;
+    width: 8%;
+  }
+  .es-assembly .ax-output {
+    padding: 6px;
+  }
+  .es-assembly .ax-flow {
+    grid-template-columns: minmax(0, 1fr) 85px;
+  }
+  .es-assembly .ax-camera {
+    padding-inline: 6px;
+  }
+  .es-assembly .ax-camera button:nth-last-child(-n + 2) {
+    padding: 2px 8px;
+  }
+  .es-assembly .ax-heading .ax-set button,
+  .es-assembly .ax-set button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .es-assembly .ax-panel {
+    padding: 8px;
+  }
+  .es-assembly .ax-small {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .es-assembly .ax-inset {
+    padding: 0;
+  }
+  .es-assembly .ax-current {
+    font-size: 11px;
+  }
+}
+
+.es-assembly .ax-row {
+  padding: 0 13px 10px;
+}
+.es-assembly .ax-row .ax-set {
+  background: none;
+  gap: 4px;
+  padding: 0;
+}
+.es-assembly .ax-row .ax-set button {
+  padding: 5px 9px;
+  background: white;
+  border-color: var(--ax-line);
+}
+.es-assembly .ax-row .ax-set button[aria-pressed='true'] {
+  background: #fff1e2;
+  border-color: #eba562;
+  color: #9b4e14;
+  box-shadow: none;
+}
+.es-assembly .ax-screen canvas[data-pickable='yes'] {
+  cursor: pointer;
+}
+.es-assembly .ax-dag > div {
+  overflow: auto;
+}
+.es-assembly .ax-dag svg {
+  display: block;
+  min-width: 290px;
+  max-width: 100%;
+  height: auto;
+  margin: auto;
+  overflow: visible;
+  font-size: 13px;
+  text-anchor: middle;
+  font-weight: 690;
+}
+.es-assembly .ax-dag g[role='button'] {
+  cursor: pointer;
+}
+.es-assembly .ax-dag g[role='button'] rect {
+  fill: #fff;
+  stroke-width: 1.6;
+}
+.es-assembly .ax-dag g[role='button'] text {
+  fill: currentColor;
+}
+.es-assembly .ax-dag g[role='button']:hover rect,
+.es-assembly .ax-dag g[aria-pressed='true'] rect {
+  fill: currentColor;
+}
+.es-assembly .ax-dag g[role='button']:hover text,
+.es-assembly .ax-dag g[aria-pressed='true'] text {
+  fill: white;
+}
+.es-assembly .ax-dag .ax-heavy path {
+  stroke-width: 2.2;
+}
+.es-assembly .ax-dag g:not(.ax-heavy) path {
+  stroke-width: 1.6;
+  opacity: 0.6;
+}
+.es-assembly .ax-qa {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.es-assembly .ax-qa .ax-flex {
+  gap: 5px;
+  margin-top: 8px;
+}
+.es-assembly .ax-qa .ax-small {
+  padding: 4px 7px;
+}
+.es-assembly .ax-parts .ax-stamp[aria-pressed='true'] {
+  background: #dfeeed;
+  color: var(--ax-sea);
+  border-color: currentColor;
+}

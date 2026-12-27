@@ -16,6 +16,8 @@ import { MAX_BENCH, benchRow, inspectBench } from './bench.js';
 import { renderBenchPanel } from './bench-panel.js';
 import { renderMemoryPanel } from './memory-panel.js';
 import { renderChecksPanel } from './checks-panel.js';
+import { assemblyBrowser } from './assembly-panel.js';
+import { assemblyScene, exampleDigest, exampleMatches, exampleText } from './assembly-example.js';
 import { handoffPanel } from './handoff-panel.js';
 
 import { activeSnapshots, appendIteration, evolution } from './evolution.js';
@@ -85,6 +87,9 @@ function layout(native) {
         </details>
         <div class="es-product-custom" data-el="customScenes"></div>
       </div>
+      <div data-el="designAssembly" hidden></div>
+      <div data-el="assemblyLinks" hidden></div>
+      <div data-el="assemblyView" hidden></div>
       <aside class="es-welcome" data-el="welcome">
         <div><strong>Engineering Workbench</strong><span>Ask chat to publish a moving 3D model, import real <code>.stl</code> parts, or click <b>3D Motion</b> + <b>Markup</b> below to annotate geometry.</span></div>
         <div class="es-welcome-acts">
@@ -154,9 +159,10 @@ function layout(native) {
 /** Mount the same interface in a native thing or a standalone document.
  * @param {HTMLElement} root
  * @param {{reviewId?: string | null, station?: { model:string, models:string[] },
+ *   lastAssembly?: {read: () => string | null, set: (choice: string) => void},
  *   previewRows?: string[], lastDesign?: {read: () => DesignChoice | null, set: (choice: DesignChoice) => void}}} options
  */
-export function mount(root, {reviewId = null, station = undefined, lastDesign, previewRows} = {}) {
+export function mount(root, {reviewId = null, station = undefined, lastDesign, lastAssembly, previewRows} = {}) {
   const native = !!reviewId;
   const prefix = 'es-' + crypto.randomUUID() + '-';
   root.innerHTML = layout(native);
@@ -230,6 +236,17 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
   let awaitingDesign = true;
   let activeProduct = 'caddy', activeSceneId = null, viewMode = '2d', caddy3d = null;
   const openSnapshot = key => switchProduct('scene',key);
+  const assemblies = assemblyBrowser({root:el.assemblyView,design:el.designAssembly,history:el.assemblyLinks,go:setNav,open:openSnapshot});
+  // No file lookup or remote provider. Only the exact bundled sample is available.
+  let previewFocus = null;
+  assemblies.access(async (key, digest) => {
+    if (digest !== exampleDigest || !exampleMatches(book.byKey.get(key))) throw Error('Example unavailable.');
+    return exampleText;
+  }, lastAssembly ?? {read:()=>previewFocus, set:v=>{previewFocus=v;}});
+  function syncAssemblyLinks() {
+    const items = book.items.filter(exampleMatches);
+    assemblies.sync({items}, items.find(item => item.key === activeSceneId), activeScreen);
+  }
   function iterationState() {
     return { book, native, active: currentView(), focus:activeSceneId, local:runtimeScenes, open:openSnapshot,
       questions:list, measurements:()=>setNav('measurements'), fail, download,
@@ -241,12 +258,14 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
       } : null };
   }
   function refreshPanels() {
+    syncAssemblyLinks();
     if (activeScreen === 'evolution') renderEvolution(el.evolutionView,iterationState());
     if (activeScreen === 'bench') renderTesting(el.testingView,iterationState());
     if (activeScreen === 'memory') renderProjectKnowledge(el.projectKnowledge,iterationState());
     if (historyError) notify('History cannot be verified. Changes are disabled. Reopen this review.');
   }
   function renderProductBar() {
+    syncAssemblyLinks();
     renderViewPicker(el.customScenes,iterationState());
     el.benchCount.textContent = String(benchRows.length + book.notes.length);
     el.studyFooter.hidden = activeScreen !== 'review' || activeProduct !== 'caddy';
@@ -273,7 +292,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
   }
   function setNav(screen) {
     activeScreen = screen;
-    const tab = screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
+    const tab = screen === 'assembly' ? 'evolution' : screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
     for (const k of ['review', 'evolution', 'handoffs', 'bench', 'memory']) {
       const btn = action(k);
       if (btn) btn.toggleAttribute('aria-current', k === tab);
@@ -285,6 +304,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
     el.caddySheet.hidden = !onReview || activeProduct !== 'caddy';
     el.explorerView.hidden = !onReview || (activeProduct !== 'guide' && activeProduct !== 'compartments');
     el.sceneView.hidden = !onReview || activeProduct !== 'scene';
+    el.assemblyView.hidden = screen !== 'assembly';
     el.evolutionView.hidden = screen !== 'evolution';
     el.testingView.hidden = screen !== 'bench';
     el.handoffView.hidden = screen !== 'handoffs';
@@ -918,6 +938,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
         <div class="es-actions">
           ${textButton('copyPrompt','code','Copy chat prompt')}
           ${textButton('loadDemoScene','cube','Try sample moving latch')}
+          ${textButton('loadAssemblyDemo','layers','Add exploded assembly example')}
           ${textButton('import','upload','Import scene JSON')}
         </div>`);
       el.detail.querySelector('textarea').value = SCENE_CHAT_PROMPT_EXAMPLE;
@@ -928,6 +949,15 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
         await navigator.clipboard?.writeText(SCENE_CHAT_PROMPT_EXAMPLE);
         notify('Copied starter prompt — paste into chat.');
       } catch { notify('Select and copy the prompt text above.'); }
+      return;
+    }
+    else if (key==='loadAssemblyDemo') {
+      if (!publishScene) throw Error('Read only: cannot add scenes.');
+      const id = await publishScene(JSON.stringify(assemblyScene()));
+      if (!active) return;
+      modal.close();
+      if (book.byKey.has(id)) openSnapshot(id);
+      notify('Open Version tree & assembly in Design or Evolution.');
       return;
     }
     else if (key==='loadDemoScene') {
@@ -1449,6 +1479,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
       if (action('save')) action('save').disabled = !save || pending;
       if (changed && modal.open && el.detail.querySelector('.es-pins button')) list();
     },
-    destroy(){active=false;library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
+    destroy(){active=false;assemblies.destroy();library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
   };
 }

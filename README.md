@@ -4,6 +4,12 @@ Inspect a mechanism beside your Pi Roam conversation. Move a slider, pin the fac
 
 **Try it first:** open **+ New from chat → Try sample moving latch**, play the motion, then turn on **Markup 3D**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Download JSON** to take the assembly with you.
 
+**Version tree & assembly on `main`:** use **+ New from chat → Add exploded assembly example** to save the synthetic inspection station to your Review. In **Design** or **Evolution**, open **Version tree & assembly**. To explore without saving anything, run `npm run preview -- --assembly` after installing development dependencies and open `dist/assembly-preview.html`.
+
+- **Whole assembly:** drag the station or its separate guide study to rotate. Use **Assemble / Explode** to separate the parts, and **Left / Centre / Right** to change the working position. The dashed line shows a matching function, not a mounting point.
+- **Component:** pick the slide, compare V1 with V2, or click either of the two guides. **By version** colours the pieces by origin. **Set focus** pins a part or group for you on this device in this Review; the **Working on** button returns there. The offline demo forgets your pin when closed.
+- **History:** arrows count reused pieces, not tests. The example retains four pieces while replacing the slide. Its trials, source labels and clearances are illustrations only. This standalone edition includes just the bundled assembly study; it does not search for attachments or infer lineage for other designs.
+
 **Handoffs on `main`:** in a connected Pi Roam review, the Pi owner can open **Handoffs → Spacer pair**. Inspect each part, try a spare footprint in **Layout**, scrub the 15 **Layers**, and compare **Supports** with **Infill**. **Ask here** marks a point to copy or explicitly share with chat. **All plates** returns to the library without changing your Design selection.
 
 This standalone edition includes a **synthetic example only**. It has no print library connector, folder scanner, raw 3MF/G-code importer, or printer control. The sample paths illustrate the viewer, not a ready-to-print job. Layout uses bounding boxes, not a collision test. The Handoffs tab requires Pi Roam and isn't part of the offline HTML demos.
@@ -14,7 +20,7 @@ This standalone edition includes a **synthetic example only**. It has no print l
 
 Use a running [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) instance. Tested with Pi Roam 1.12.0 and Node 26.15.1. Review plugin source before installing: plugins run as trusted code on your Pi.
 
-For Handoffs and the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
+For the assembly inspector, Handoffs and the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
 
 ```sh
 pi-roam plugin install git:github.com/jrszilard/pi-roam-engineering-studio@main

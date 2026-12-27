@@ -21,6 +21,7 @@ import { pilot } from './pilot.js';
 import './studio.css';
 // Serve plate styles with the other web facet assets. The page rejects inline style elements.
 import './handoff.css';
+import './assembly.css';
 
 const NO_READ = [] as const;
 const CHOICE_READ = ['model'] as const;
@@ -31,6 +32,10 @@ const LastDesign = plugin(studio.name).pageSlot<Static<typeof DesignChoice>>('la
   initial: null, stored: { version: 1, schema: DesignChoice },
 });
 
+const AssemblyFocus = union([nul(), str({max:512})]);
+const LastAssembly = plugin(studio.name).pageSlot<Static<typeof AssemblyFocus>>('last-assembly-focus', {
+  initial:null, stored:{version:1, schema:AssemblyFocus},
+});
 const HandoffChoice = union([nul(), str({min:64,max:64})]);
 const LastHandoff = plugin(studio.name).pageSlot<Static<typeof HandoffChoice>>('last-handoff', {
   initial:null, stored:{version:1, schema:HandoffChoice},
@@ -147,6 +152,7 @@ function Studio({ held, thing, workspace, route: position }: Omit<StudioProps, '
   const root = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof mount> | null>(null);
   const me = useMe();
+  const lastAssembly = slotOf(useHost(), LastAssembly, thing);
   const lastHandoff = slotOf(useHost(), LastHandoff, thing);
   const lastDesign = slotOf(useHost(), LastDesign, thing);
   const local = !scriptedTest && pilot.enabled && Boolean(pilot.model) && me?.kind === 'person' && me.owner && workspace === pilot.workspace && thing === pilot.thing;
@@ -166,12 +172,12 @@ function Studio({ held, thing, workspace, route: position }: Omit<StudioProps, '
   const worker = useAction(held);
   const action = useAction(held);
   useLayoutEffect(() => {
-    instance.current = mount(root.current!, { reviewId: thing, station: local ? pilot : undefined, lastDesign });
+    instance.current = mount(root.current!, { reviewId: thing, station: local ? pilot : undefined, lastDesign, lastAssembly });
     return () => {
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [thing, workspace, local, lastDesign]);
+  }, [thing, workspace, local, lastDesign, lastAssembly]);
   useLayoutEffect(() => {
     instance.current?.syncModel(modelStatus);
     const write = held.can.contribute;
