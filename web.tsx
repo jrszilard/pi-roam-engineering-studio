@@ -1,4 +1,4 @@
-// The Review owns shared content. Only the last Design choice follows this reader across mounts.
+// Design and private handoff selections have independent per-reader slots. No plate bytes are stored in the Review.
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { defineFacet, lit, nul, obj, sessionOf, str, Translations, union, type SessionId, type Static } from '@earendil-works/pi-roam/v1';
 import type { ModelChoice } from '@earendil-works/pi-roam/v1/harness';
@@ -18,6 +18,8 @@ import { packet } from './packet.js';
 import { scriptedTest } from './mode.js';
 import { pilot } from './pilot.js';
 import './studio.css';
+// Serve plate styles with the other web facet assets. The page rejects inline style elements.
+import './handoff.css';
 
 const NO_READ = [] as const;
 const CHOICE_READ = ['model'] as const;
@@ -26,6 +28,11 @@ const CHOICE_READ = ['model'] as const;
 const DesignChoice = union([nul(), lit('caddy'), lit('guide'), lit('compartments'), obj({ scene: str({ min: 1, max: 40 }) })]);
 const LastDesign = plugin(studio.name).pageSlot<Static<typeof DesignChoice>>('last-design', {
   initial: null, stored: { version: 1, schema: DesignChoice },
+});
+
+const HandoffChoice = union([nul(), str({min:64,max:64})]);
+const LastHandoff = plugin(studio.name).pageSlot<Static<typeof HandoffChoice>>('last-handoff', {
+  initial:null, stored:{version:1, schema:HandoffChoice},
 });
 
 // Only the immutable slot is addressable. A URL cannot set controls or submit a question.
@@ -117,6 +124,7 @@ function Studio({ held, thing, workspace, route: position }: ThingViewProps<type
   const root = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof mount> | null>(null);
   const me = useMe();
+  const lastHandoff = slotOf(useHost(), LastHandoff, thing);
   const lastDesign = slotOf(useHost(), LastDesign, thing);
   const local = !scriptedTest && pilot.enabled && Boolean(pilot.model) && me?.kind === 'person' && me.owner && workspace === pilot.workspace && thing === pilot.thing;
   const multiModel = !scriptedTest && !local;
@@ -131,6 +139,7 @@ function Studio({ held, thing, workspace, route: position }: ThingViewProps<type
     ready: offered.kind !== 'loading' && choiceHold.kind !== 'loading',
     selected: describeModel(models, activeChoice),
   }), [multiModel, offered.kind, choiceHold.kind, models, activeChoice]);
+  const plates = useAction(held);
   const worker = useAction(held);
   const action = useAction(held);
   useLayoutEffect(() => {
@@ -180,6 +189,16 @@ function Studio({ held, thing, workspace, route: position }: ThingViewProps<type
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A save is already in progress.');
       return result.value;
     } : null);
+    const reader = held.can.read;
+    const plateOwner = me?.kind === 'person' && me.owner;
+    instance.current?.syncHandoffs(plateOwner && reader ? async (op:'list'|'open'|'check',key:string) => {
+      const result = await plates.overlap(ctx=>reader.handoffReview({op,key},ctx));
+      if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'Plate request interrupted.');
+      return JSON.parse(result.value);
+    } : null, plateOwner && write ? async (key:string,point:object) => {
+      const result = await action.run(ctx=>write.askHandoff({key,point:JSON.stringify(point)},ctx));
+      if (result.kind !== 'done') throw Error('Could not submit the question.');
+    } : null, lastHandoff);
     type BenchInput = {
       id:string; product:string; revision:string; card_sha256:string|null; feature:string;
       unit:string; predicted:number|null; measured:number|null; condition:string;

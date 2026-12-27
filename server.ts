@@ -1,11 +1,12 @@
 // Server facet: stores validated review records and handles explicit chat sends.
 // Pinned rows are validated against the packet by review.js, stored canonically, and never evicted.
-import { defineFacet, constant, arr, str, obj, invalid, callerKeyOf, until, type Ctx, type PiRoamPrincipal } from '@earendil-works/pi-roam/v1';
+import { defineFacet, constant, arr, str, obj, invalid, forbidden, callerKeyOf, until, type Ctx, type PiRoamPrincipal } from '@earendil-works/pi-roam/v1';
 import { Gives, ServerRuntime, WorkspaceKindOf, thingServer } from '@earendil-works/pi-roam/v1/server';
 import { Review, studio } from './contract.ts';
 import { workerQueue } from './job-server.ts';
 import { journalIntact } from './journal.js';
-import { ask, sendMarkupReview } from './ask.ts';
+import { ask, sendMarkupReview, sendHandoffQuestion } from './ask.ts';
+import { inspectHandoff, handoffQuestion } from './handoff-server.ts';
 import { packet } from './packet.js';
 import { inspectPin } from './review.js';
 import { noteRow, notesIntact, comparisonBrief } from './notebook.js';
@@ -51,7 +52,7 @@ const LIMIT = 32;
 export default defineFacet(host => {
   const queue = workerQueue();
   thingServer(host, Review, {
-    accepts: {1: {}},
+    accepts: {1: {}, 2: {}},
     values: [Pins, Jobs, Notes, Markups, Bench, Scenes, Iterations],
     implement: ({ thing, workspace, caller, self }) => {
       const pins = Pins.at(self, thing);
@@ -81,6 +82,12 @@ export default defineFacet(host => {
       const given = self.get(Gives, { workspace, callerKey: callerKeyOf(caller) }).answers;
       const place = self.get(WorkspaceKindOf, { workspace }).kind;
       const runtime = self.registry(ServerRuntime);
+      const isOwner = async (ctx: Ctx<PiRoamPrincipal>) => {
+        const person = ctx.principal;
+        if (person?.kind !== 'person') return false;
+        const owner = await runtime.value.host.root(async c => (await c.get(Things, {})).owner({}, c), ctx);
+        return owner === person.person;
+      };
       const jobs = Jobs.at(self, thing);
       // Never erase a corrupt claim, expose its arbitrary contents or present an empty queue.
       const visible = self.derive([jobs.value,pins.value], ([doc,questions])=>journalIntact(doc,questions)
@@ -171,6 +178,22 @@ export default defineFacet(host => {
           return append(req,ctx);
         },
         removeScene: async () => { throw invalid('args','Use Archive on the exact snapshot instead.'); },
+        handoffReview: async ({ op, key }, ctx) => {
+          if (!(await isOwner(ctx))) throw forbidden('Handoffs are private to the Pi owner.');
+          const packet = await inspectHandoff(op,key);
+          if (!(await isOwner(ctx))) throw forbidden('Handoff access changed.');
+          return packet;
+        },
+        askHandoff: async ({ key, point }, ctx) => {
+          if (!(await isOwner(ctx))) throw forbidden('Handoffs are private to the Pi owner.');
+          const snapshot = await inspectHandoff('check', key);
+          let payload;
+          try { payload = handoffQuestion(snapshot,point); }
+          catch { throw invalid('args','Plate or question changed. Reopen the exact handoff and mark the spot again.'); }
+          if (!(await isOwner(ctx))) throw forbidden('Handoff access changed.');
+          await sendHandoffQuestion({workspace, given, place, host:runtime.value.host}, thing, payload, ctx);
+          return 'sent';
+        },
         addNote: async (input,ctx) => {
           const questions = await until(pins.value,()=>true,ctx);
           let canonical: string;

@@ -1,0 +1,173 @@
+/* Native Studio handoffs. Imported by web.tsx, never inserted into the page as text.
+   Keep the same hierarchy, typography and palette as the adjacent review tabs. */
+.es-plates {padding-bottom:24px;min-width:0;container:library / inline-size}
+.es-plates .es-r2-head {align-items:center;gap:10px 14px}
+.es-plates .es-r2-head>div {min-width:0}
+.es-plates .es-help,.es-plates .eh-caption {font-size:13px;color:var(--muted);margin-top:3px}
+.es-plates .eh-caption {font-size:12px;margin-top:10px}
+.es-plates [data-status] {margin:0}
+.es-plates .eh-filter,.es-plates .eh-pages {display:flex;align-items:center;gap:10px;justify-content:space-between;padding:14px 16px;flex-wrap:wrap}
+.es-plates .eh-filter label {display:flex;position:relative;flex:1 1 235px;align-items:center;min-width:0}
+.es-plates .eh-filter .es-icon {position:absolute;left:11px;color:var(--muted);pointer-events:none}
+.es-studio .eh-filter .es-ev-search {width:100%;padding-left:35px}
+.es-studio .eh-filter .es-ev-select {width:min(32%,236px)}
+.es-studio .eh-filter :is(input,select) {height:38px}
+.es-plates .eh-pages {font-size:12px;color:var(--muted);border-top:1px solid var(--rule);padding-block:11px}
+.es-plates .eh-empty {font-size:13px;color:var(--muted);text-align:center;padding:44px 15px}
+.es-plates .eh-record {display:grid;grid-template-columns:minmax(0,1fr) 64px 101px 114px 12px;align-items:center;gap:14px;text-align:left;padding:12px 18px;width:100%;line-height:1.45;white-space:normal;min-width:0;border-radius:0;border:0;border-top:1px solid var(--rule);font-weight:500}
+.es-plates .eh-record.eh-labels {background:#f6f9fa;color:var(--muted);padding-block:8px;font-weight:600;font-size:12px}
+.es-plates .eh-labels>span:nth-child(2),.es-plates .eh-count {text-align:center}
+.es-plates .eh-labels>span:nth-child(4),.es-plates .eh-when {text-align:right}
+.es-plates button.eh-record:hover:not(:disabled),.es-plates button.eh-record[aria-pressed=true] {background:#f0f9f7;color:#075f58}
+.es-plates button.eh-record:focus-visible {outline-offset:-3px}
+.es-plates button.eh-record:disabled {opacity:1;color:var(--muted);background:#fafcfd}
+.es-plates .eh-record-title,.es-plates [data-recent] span {min-width:0;display:flex;flex-direction:column;gap:3px}
+.es-plates .eh-record-title b {font-size:14px;font-weight:640;line-height:1.35;overflow-wrap:anywhere}
+.es-plates .eh-record-title small,.es-plates [data-recent] small {font-size:12px;font-weight:450;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
+.es-plates .eh-when {font-size:12px;display:grid;gap:2px}
+.es-plates .eh-count {font:600 13px var(--mono)}
+.es-plates .eh-unit {display:none}
+.es-plates .eh-state {justify-self:start;border-radius:6px;padding:4px 8px;background:#eef2f5;color:var(--muted);font-size:11.5px;font-weight:600;line-height:1.35}
+.es-plates .eh-state[data-state=recorded] {color:#075f58;background:var(--pale)}
+.es-plates .eh-state[data-state=hold] {color:#884909;background:#fff3d9}
+.es-plates .eh-chevron {border:solid #8094a2;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);width:7px;height:7px;justify-self:end}
+.es-plates button:disabled .eh-chevron {visibility:hidden}
+.es-plates [data-recent] {display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+.es-plates [data-recent] button {background:white;border:1px solid var(--rule);padding:6px 12px 6px 6px;border-radius:10px;text-align:left;flex:1 1 160px;max-width:325px;min-width:0;gap:9px;justify-content:flex-start}
+.es-plates [data-recent] img {width:52px;border-radius:6px;background:#eff4f7}
+.es-plates [data-recent] b {text-overflow:ellipsis;overflow:hidden}
+.es-plates [data-recent] button[aria-pressed=true] {border-color:#9ed4c8;color:#075f58;background:#f5fbfa}
+@container library (max-width:760px) {
+  .es-plates .eh-record {grid-template-columns:minmax(0,1fr) 48px 83px 96px 8px;gap:10px;padding:11px 14px}
+}
+@container library (max-width:555px) {
+  .es-plates .eh-record {grid-template-columns:minmax(0,1fr) auto 9px;gap:5px 9px;padding:12px}
+  .es-plates .eh-labels,.es-plates .eh-when {display:none}
+  .es-plates .eh-unit {display:inline}
+  .es-plates .eh-count {font-family:inherit;font-weight:500;font-size:12px;justify-self:end}
+  .es-plates .eh-state {grid-area:2 / 2;justify-self:end;padding:2px 6px}
+  .es-plates .eh-record-title {grid-area:1 / 1 / 3 / 2}
+  .es-plates .eh-chevron {grid-area:1 / 3 / 3 / 4}
+  .es-plates .eh-filter,.es-plates .eh-pages {padding:11px}
+  .es-plates .eh-filter label,.es-studio .eh-filter .es-ev-select {flex:1 1 100%;width:100%;max-width:100%}
+  .es-plates .eh-record-title b {font-size:13px}
+  .es-plates [data-recent] button {max-width:none}
+}
+/* Plate workspace */
+.es-handoff {display:flex;flex-direction:column;gap:16px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.es-handoff .eh-title p,.es-handoff .section,.es-handoff .flex,.es-handoff .row {display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.es-handoff .eh-title {flex:1 1 312px;min-width:0}
+.es-handoff .eh-head h2 {line-height:1.35}
+.es-handoff .eh-head .es-ev-actions {flex-wrap:wrap;gap:6px}
+.es-handoff .eh-head h2 .es-ev-version {margin-left:4px;vertical-align:middle;max-width:100%}
+.es-handoff .eh-title p {font-size:12.5px;gap:3px 12px}
+.es-handoff .eh-head .es-ev-version {letter-spacing:normal}
+.es-handoff .eh-head button i {display:inline-flex}
+.es-handoff .es-icon,.es-handoff svg:not(.dot) {width:16px;height:16px;display:inline-block;vertical-align:middle;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.es-handoff .dot {width:10px;height:10px;vertical-align:middle;flex:none}
+.es-handoff :is(.flex,.section) {justify-content:space-between}
+.es-handoff :is(.muted,.note,.eh-machine) {font-size:12.5px;line-height:1.45;color:var(--muted)}
+.es-handoff .mono,.es-handoff .titlemeta {font:500 11.5px/1.4 var(--mono);color:var(--muted)}
+.es-handoff .badge {display:inline-flex;gap:4px;align-items:center;font-size:11.5px;font-weight:600;line-height:1.35;padding:3px 7px;border-radius:6px;vertical-align:middle}
+.es-handoff .badge.good {color:#075f58;background:var(--pale)}
+.es-handoff .badge.warm {color:#894607;background:#fff0d5}
+.es-handoff .badge svg:not(.dot) {width:13px;height:13px}
+.es-handoff .eh-side {display:flex;flex-direction:column;gap:16px;min-width:0}
+.es-handoff .eh-side .es-r2-card {gap:11px;padding:16px;min-width:0}
+.es-handoff .eh-side .section h3,.es-handoff .badge {white-space:nowrap}
+.es-handoff .eh-grid {grid-template-columns:minmax(0,1fr) clamp(296px,30%,358px)}
+.es-handoff .eh-caption {margin:0}
+.es-handoff [data-h=work] {container:plate / inline-size}
+.es-handoff .eh-toolbar.es-tools {padding:10px 12px;pointer-events:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.es-handoff .eh-toolbar nav {gap:4px;flex-wrap:nowrap;overflow-x:auto}
+.es-handoff [data-h=camera].es-3d-cam {flex-wrap:nowrap}
+.es-handoff .eh-toolbar nav button:focus-visible {outline-offset:-3px}
+.es-handoff .eh-toolbar button {gap:5px;min-height:31px;padding:6px 9px;font-size:12px}
+.es-handoff .eh-toolbar .pin {color:var(--sea);border-color:#b4d8d1}
+.es-handoff .eh-toolbar .pin[aria-pressed=true],.es-handoff button.primary {color:#fff;background:var(--sea);border-color:var(--sea)}
+.es-handoff button.primary:hover:not(:disabled) {background:#005754}
+.es-handoff [data-h=viewport] {position:relative;height:clamp(360px,min(64cqw,54dvh),610px);background:linear-gradient(180deg,#f9fbfc,#f1f6f8);overflow:hidden;isolation:isolate}
+.es-handoff [data-h=stage] {height:100%;min-height:0;touch-action:none}
+.es-handoff [data-h=stage].pinmode {cursor:crosshair}
+.es-handoff [data-h=hud] {max-width:calc(100% - 265px);text-overflow:ellipsis}
+.es-handoff [data-h=cursor],.es-handoff [data-h=callout] {position:absolute;bottom:12px;left:12px;max-width:calc(100% - 136px);background:#162c3be8;color:#fff;font:500 11.5px/1.35 var(--mono);padding:5px 8px;border-radius:7px;pointer-events:none}
+.es-handoff [data-h=callout] {bottom:55px;left:50%;transform:translateX(-50%);text-align:center;max-width:90%;width:max-content;background:#075f58;font:600 12px/1.45 Inter,Arial,sans-serif;padding:7px 10px}
+.es-handoff [data-h=zoom] {position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;background:#fffffff0;padding:3px;border:1px solid var(--rule);border-radius:9px;box-shadow:0 2px 6px #10283812}
+.es-handoff [data-h=zoom] button {min-height:26px;padding:4px 6px;color:var(--ink)}
+.es-handoff [data-h=subtools] {gap:6px;padding:9px 12px}
+.es-handoff select {font:inherit;font-size:12px;font-weight:550;color:var(--ink);padding:5px 8px;background:white;border:1px solid #cfd9e0;border-radius:7px;min-height:30px;max-width:100%;min-width:0;text-overflow:ellipsis}
+.es-handoff [data-h=partPick] {max-width:min(240px,100%);flex:1 1 120px;margin-right:auto}
+.es-handoff :is(.es-3d-motion,.controls,.eh-drawing,[data-h=refnav]) button,.es-handoff button.line {font-size:12px;min-height:30px;padding:5px 9px;background:#fff;border-color:#cfd9e0;gap:5px;white-space:normal}
+.es-handoff :is(.es-3d-motion,.controls,.eh-drawing,[data-h=refnav]) button[aria-pressed=true] {color:#075f58;background:var(--pale);border-color:#9ed4c8}
+.es-handoff [data-h=subtools] .smallbtn {color:var(--sea);margin-left:auto}
+.es-handoff .controls {padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--rule);min-width:0}
+.es-handoff [data-h=focusbox] .controls {background:#f1faf8}
+.es-handoff .stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:9px;background:#f3f7f9;gap:5px;padding:10px 8px}
+.es-handoff .stats>div {padding-left:5px}
+.es-handoff .stats strong {display:block;font-size:14px;font-weight:650;margin-top:2px}
+.es-handoff .stats small {font-size:11.5px;color:var(--muted)}
+.es-handoff .yes {color:var(--sea)}
+.es-handoff .ruler {display:flex;align-items:center;gap:10px}
+.es-handoff input[type=range] {flex:1;min-width:65px;accent-color:var(--sea);margin:0;cursor:pointer}
+.es-handoff .feature {display:flex;gap:5px;flex-wrap:wrap}
+.es-handoff .feature button {border-radius:999px;font-size:11.5px;min-height:26px;padding:4px 8px}
+.es-handoff .feature button[aria-pressed=false] {opacity:.58;text-decoration:line-through}
+.es-handoff .eh-machine {margin-top:-6px}
+.es-handoff .eh-jumps {border-block:1px solid var(--rule)}
+.es-handoff button.jump,.es-handoff button.band {width:100%;display:flex;align-items:center;gap:7px;white-space:normal;font-size:12.5px;padding:7px 4px;min-height:32px;color:var(--sea);text-align:right}
+.es-handoff button.jump+button.jump {border-top:1px solid var(--rule);border-radius:0}
+.es-handoff button.jump span {margin-right:auto;color:var(--muted);font-size:13px;font-weight:450}
+.es-handoff button.jump[aria-pressed=true],.es-handoff button.band {background:#eff9f7}
+.es-handoff button.jump b {font-weight:600}
+.es-handoff .counts {display:grid;grid-template-columns:minmax(0,1fr) repeat(3,35px);width:100%;color:var(--ink);gap:3px;align-items:center;padding:7px 3px;text-align:center;font:550 12px/1.4 var(--mono)}
+.es-handoff .counts>:first-child {text-align:left;min-width:0}
+.es-handoff .counts.hdr,.es-handoff .counts.total {color:var(--muted);font:600 11.5px/1.4 Inter,Arial,sans-serif;border-block:1px solid var(--rule)}
+.es-handoff .counts.total {color:var(--ink);border-bottom:none;padding-bottom:0}
+.es-handoff .pname {display:flex;align-items:center;gap:7px;white-space:normal}
+.es-handoff .pname small {display:block;font:400 12px/1.25 Inter,Arial,sans-serif;color:var(--muted)}
+.es-handoff .counts[aria-pressed=true] {background:var(--pale);color:var(--sea);border-color:#9ed4c8}
+.es-handoff .counts:not(.hdr)>:last-child {color:var(--sea)}
+/* Use Studio's existing modal shell and focus behaviour. */
+.es-handoff .es-dialog {width:min(570px,100% - 26px);font-size:14px;max-height:88dvh}
+.es-handoff .es-dialog.wide {width:min(1100px,94vw);max-height:94dvh}
+.es-handoff .es-dialog .es-section {display:flex;flex-wrap:nowrap;gap:14px;align-items:center}
+.es-handoff .es-dialog .es-section h2 {line-height:1.3;font-size:19px}
+.es-handoff .es-dialog code {display:block;overflow-wrap:anywhere;white-space:pre-wrap;background:#f2f6f8;border-radius:7px;font:12px/1.55 var(--mono);padding:9px;margin-block:6px}
+.es-handoff .es-dialog .pair {display:flex;justify-content:space-between;align-items:baseline;gap:20px;font-size:13px;border-bottom:1px solid var(--rule);padding-block:7px}
+.es-handoff .es-dialog .pair b {text-align:right}
+.es-handoff .es-dialog .eh-drawing,.es-handoff .es-dialog .row,.es-handoff .es-dialog details {margin:12px 0}
+.es-handoff .es-dialog .art {overflow:auto;background:#fff;border:1px solid var(--rule);border-radius:9px;max-height:63dvh}
+.es-handoff .art img {display:block;width:100%;height:auto;max-height:62dvh;object-fit:contain}
+.es-handoff .art.natural img {width:auto;max-height:none;max-width:none}
+.es-handoff .validate {color:var(--sea)}
+@container library (max-width:925px){
+  .es-handoff .eh-grid {grid-template-columns:minmax(0,1fr)}
+  .es-handoff .eh-side {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@container library (max-width:605px){
+  .es-handoff .eh-side {grid-template-columns:minmax(0,1fr)}
+}
+@container plate (max-width:650px){
+  .es-handoff .eh-toolbar nav svg:not(.dot) {display:none}
+  .es-handoff .eh-toolbar nav button {padding:5px 8px}
+  .es-handoff .es-3d-cam[data-h=camera] {top:10px;right:10px;bottom:auto;left:auto}
+  .es-handoff .es-3d-hud[data-h=hud] {display:block;top:10px;left:10px}
+  .es-handoff [data-h=viewport] {height:clamp(320px,min(72cqw,51dvh),455px)}
+}
+@container plate (max-width:500px){
+  .es-handoff .eh-toolbar .pin span {display:none}
+  .es-handoff .eh-toolbar .pin {padding:5px 7px}
+  .es-handoff .eh-toolbar.es-tools {padding:8px;gap:5px}
+  .es-handoff .eh-toolbar nav {gap:2px;justify-content:space-between}
+  .es-handoff .eh-toolbar nav button {padding:5px 6px;font-size:11.5px}
+  .es-handoff .es-3d-hud[data-h=hud] {display:none}
+  .es-handoff .controls {padding:10px}
+  .es-handoff .controls button {padding-inline:7px}
+  .es-handoff [data-h=subtools] {gap:5px;padding:8px}
+  .es-handoff [data-h=partPick] {max-width:100%;flex-basis:100%}
+  .es-handoff [data-h=viewport] {height:clamp(285px,84cqw,405px)}
+  .es-handoff .stats strong {font-size:13px}
+}
+@container plate (max-width:355px){
+  .es-handoff .eh-toolbar nav button {font-size:11px;min-height:29px;padding:5px 3px}
+}

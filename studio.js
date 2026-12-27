@@ -16,6 +16,7 @@ import { MAX_BENCH, benchRow, inspectBench } from './bench.js';
 import { renderBenchPanel } from './bench-panel.js';
 import { renderMemoryPanel } from './memory-panel.js';
 import { renderChecksPanel } from './checks-panel.js';
+import { handoffPanel } from './handoff-panel.js';
 
 import { activeSnapshots, appendIteration, evolution } from './evolution.js';
 import { renderEvolution, renderTesting, renderProjectKnowledge, renderViewPicker } from './evolution-panel.js';
@@ -36,6 +37,7 @@ const symbols = {
   code: 'm7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
   check: 'm4 12 5 5L20 6', question: 'M8 8a4 4 0 1 1 6 3.5q-2 1-2 3 M12 18v.5',
+  plate: 'M2 13l10 5 10-5-10-5-10 5zm0 4 10 5 10-5M7 10V5l5-2 5 2v5M7 5l5 2 5-2m-5 2v5',
   list: 'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
   markup: 'M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   bench: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
@@ -62,6 +64,7 @@ function layout(native) {
       <div class="es-brand"><span>${glyph('layers')}</span>Engineering Studio</div>
       <nav aria-label="Studio workflow"><button data-do="review" aria-current="page">${glyph('cube')}Design</button>
         <button data-do="evolution">${glyph('layers')}Evolution</button>
+        ${native?`<button data-do="handoffs">${glyph('plate')}Handoffs</button>`:''}
         <button data-do="bench">${glyph('bench')}Testing <span data-el="benchCount">0</span></button>
         <button data-do="memory">${glyph('memory')}Knowledge</button></nav>
       <div class="es-status"><i></i>${native ? 'Pi Roam' : 'Offline · example'}</div>
@@ -94,6 +97,7 @@ function layout(native) {
       <div data-el="sceneView" hidden></div>
       <div data-el="evolutionView" hidden></div>
       <div data-el="testingView" hidden></div>
+      <div data-el="handoffView" hidden></div>
       <div data-el="projectKnowledge" hidden></div>
       <div data-el="benchView" hidden></div>
       <div data-el="memoryView" hidden></div>
@@ -257,10 +261,20 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
     }
     if (el.welcome) el.welcome.hidden = welcomeDismissed || activeScreen !== 'review' || activeProduct === 'scene';
   }
+  const plates = {read:null, ask:null, slot:null};
+  let library = null;
+  function showHandoffs() {
+    if (!plates.read) {
+      el.handoffView.textContent = 'Print handoffs are available only to the connected Pi owner.';
+      return;
+    }
+    library ??= handoffPanel(el.handoffView, plates);
+    library.show();
+  }
   function setNav(screen) {
     activeScreen = screen;
     const tab = screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
-    for (const k of ['review', 'evolution', 'bench', 'memory']) {
+    for (const k of ['review', 'evolution', 'handoffs', 'bench', 'memory']) {
       const btn = action(k);
       if (btn) btn.toggleAttribute('aria-current', k === tab);
       if (btn && k === tab) btn.setAttribute('aria-current', 'page');
@@ -273,6 +287,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
     el.sceneView.hidden = !onReview || activeProduct !== 'scene';
     el.evolutionView.hidden = screen !== 'evolution';
     el.testingView.hidden = screen !== 'bench';
+    el.handoffView.hidden = screen !== 'handoffs';
+    if (screen === 'handoffs') showHandoffs(); else library?.hide();
     el.projectKnowledge.hidden = screen !== 'memory';
     el.studyFooter.hidden = !onReview || activeProduct !== 'caddy';
     el.benchView.hidden = screen !== 'measurements';
@@ -834,6 +850,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
     if (key==='reset') view=initial();
     else if (key==='review') return setNav('review');
     else if (key==='evolution') { setNav('evolution'); return; }
+    else if (key==='handoffs') { setNav('handoffs'); return; }
     else if (key==='bench') { setNav('bench'); return; }
     else if (key==='memory') { setNav('memory'); return; }
     else if (key==='view3d') {
@@ -1387,6 +1404,14 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
       el.benchCount.textContent = String(benchRows.length + book.notes.length);
       if (activeScreen === 'measurements' && benchPanelApi) benchPanelApi.refresh();
     },
+    syncHandoffs(read, askPoint, slot) {
+      const changed = Boolean(plates.read)!==Boolean(read) || Boolean(plates.ask)!==Boolean(askPoint) || plates.slot!==slot;
+      Object.assign(plates,{read, ask:askPoint, slot});
+      if (changed) {
+        library?.destroy(); library = null;
+        if (activeScreen === 'handoffs') showHandoffs();
+      }
+    },
     syncJobs(panel, journal, boot, invoke, controls) {
       kit = boot ? {panel,journal:journal.map(raw=>JSON.parse(raw)),boot,invoke,controls} : null;
       if (kit) kit.invalid = kit.journal.some(row=>row.status==='INVALID');
@@ -1424,6 +1449,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, p
       if (action('save')) action('save').disabled = !save || pending;
       if (changed && modal.open && el.detail.querySelector('.es-pins button')) list();
     },
-    destroy(){active=false;caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
+    destroy(){active=false;library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
   };
 }

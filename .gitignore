@@ -28,6 +28,8 @@ dist/
 photoref/
 media/
 local-sources.js
+handoff-source.js
+*.handoff.json
 models.json
 *.scene.json
 !examples/*.scene.json

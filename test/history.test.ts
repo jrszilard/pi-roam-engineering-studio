@@ -1,4 +1,4 @@
-// Reopen the same disposable Pi Roam store across V1 → V2 → V1 (read only) → V2.
+// Reopen the same disposable Pi Roam store across V1 → current → V1 (read only) → current.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -73,6 +73,13 @@ test('v1 store upgrade: 15 original views, markup, two added views and two prior
       const timeline=await until(ref.timeline!,()=>true,ctx);
       assert.deepEqual(timeline.slice(0,15),base);
       assert.equal(JSON.parse((await until(ref.markups!,()=>true,ctx))[0]!).scene,'view-9');
+      // The owner can inspect the bundled example, without appending a Review event.
+      const library=JSON.parse(await ref.handoffReview!({op:'list',key:''},ctx));
+      assert.equal(library.rows.length,1);
+      const plate=JSON.parse(await ref.handoffReview!({op:'open',key:library.rows[0].key},ctx));
+      assert.equal(plate.example,true);
+      assert.equal(plate.parts.length,2);
+      assert.deepEqual(await until(ref.timeline!,()=>true,ctx),timeline);
       if(step==='upgrade') {
         for(const m of [model(15),model(16),model(9,'r2','view-9'),model(9,'r3','view-9:2')]) await ref.publishScene!(JSON.stringify(m),ctx);
         await ref.logIteration!(JSON.stringify({action:'feedback',kind:'test',snapshot:'view-9:2',words:'This rubs.'}),ctx);

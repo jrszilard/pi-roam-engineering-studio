@@ -610,3 +610,20 @@
   .es-scene-wrap .es-check-top { flex-wrap:wrap }
   .es-scene-wrap .es-check-badge { white-space:normal }
 }
+/* Keep the five Studio destinations aligned at split-pane widths. */
+.es-top .es-brand,.es-top .es-status {white-space:nowrap}
+.es-top nav button:focus-visible {outline-offset:-3px}
+@container studio (max-width:1100px) {
+  .es-top .es-width { flex-wrap:wrap; gap:5px 12px; padding-top:10px }
+  .es-top nav {order:3;width:100%;gap:4px;flex-wrap:nowrap;overflow-x:auto;margin-left:0;min-height:40px}
+  .es-top nav button {height:auto;min-height:40px;font-size:12px;padding-inline:7px}
+}
+@container studio (max-width:615px) {
+  .es-top nav button .es-icon {display:none}
+  .es-top nav {justify-content:space-between;gap:0}
+  .es-studio .es-top nav button {padding-inline:4px;gap:3px}
+}
+@container studio (max-width:430px) {
+  .es-top [data-el=benchCount] {display:none}
+  .es-studio .es-top nav button {padding-inline:2px;font-size:11.5px}
+}

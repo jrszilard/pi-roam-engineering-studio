@@ -1,6 +1,6 @@
 // Contract for the Engineering Studio plugin: the caddy Review thing, its state, methods and shared copy.
 // No I/O here — everything is a declaration the Pi Roam runtime resolves at load time.
-import { editor, participant, viewer, str, arr, int, num, nul, opt, union, method, obj, bool, type IdOf } from '@earendil-works/pi-roam/v1';
+import { editor, participant, viewer, str, arr, int, num, nul, opt, union, lit, method, obj, bool, type IdOf } from '@earendil-works/pi-roam/v1';
 import { studio } from './plugin.ts';
 export { studio };
 
@@ -91,12 +91,19 @@ export const ReviewV1 = studio.thing('review', {
 });
 
 // Keep v1's stored scene value intact. Older pages must reopen to bind new snapshots.
-export const Review = ReviewV1.evolve(e => e
+export const ReviewV2 = ReviewV1.evolve(e => e
   .addState('timeline', arr(str()))
   .addMethod('logIteration', str({ min:2, max:8192 }), str())
   .changeTick('read', { gives: ['questions', 'jobs', 'notes', 'markups', 'bench', 'scenes', 'boot', 'preferences', 'timeline'] })
   .changeTick('publish', { gives: ['read', 'publishScene', 'logIteration'] })
   .changeTick('contribute', { gives: ['read', 'pin', 'ask', 'addNote', 'addMarkup', 'removeMarkup', 'sendMarkups', 'addBench', 'removeBench', 'publishScene', 'removeScene', 'logIteration'] }));
+
+// No new stored values. Older Review clients need not know about the private library.
+export const Review = ReviewV2.evolve(e => e
+  .addMethod('handoffReview', obj({ op: union([lit('list'),lit('open'),lit('check')]), key: str({max:64}) }), str())
+  .addMethod('askHandoff', obj({ key: str({min:64,max:64}), point: str({min:2,max:6144}) }), str())
+  .changeTick('read', { gives: ['questions','jobs','notes','markups','bench','scenes','boot','preferences','timeline','handoffReview'] })
+  .changeTick('contribute', { gives: ['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff'] }));
 
 // The transcript gets a reference, not a permanent second copy of a person's question.
 export type Asked = { version: 1; review: IdOf<typeof Review>; index: number; binding: string };

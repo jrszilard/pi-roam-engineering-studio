@@ -4,13 +4,17 @@ Inspect a mechanism beside your Pi Roam conversation. Move a slider, pin the fac
 
 **Try it first:** open **+ New from chat → Try sample moving latch**, play the motion, then turn on **Markup 3D**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Download JSON** to take the assembly with you.
 
-**New on `main` (0.2.0):** compare revisions without losing your camera angle, reopen earlier designs and track reports through retests. See [iteration and storage details](docs/scenes.md#iteration-workspace). To try two versions of a synthetic slide fixture, run `npm run preview -- --iteration` after installing development dependencies and open `dist/iteration-preview.html`.
+**Handoffs on `main`:** in a connected Pi Roam review, the Pi owner can open **Handoffs → Spacer pair**. Inspect each part, try a spare footprint in **Layout**, scrub the 15 **Layers**, and compare **Supports** with **Infill**. **Ask here** marks a point to copy or explicitly share with chat. **All plates** returns to the library without changing your Design selection.
+
+This standalone edition includes a **synthetic example only**. It has no print library connector, folder scanner, raw 3MF/G-code importer, or printer control. The sample paths illustrate the viewer, not a ready-to-print job. Layout uses bounding boxes, not a collision test. The Handoffs tab requires Pi Roam and isn't part of the offline HTML demos.
+
+**Iteration workspace (0.2.0):** compare revisions without losing your camera angle, reopen earlier designs and track reports through retests. See [iteration and storage details](docs/scenes.md#iteration-workspace). To try two versions of a synthetic slide fixture, run `npm run preview -- --iteration` after installing development dependencies and open `dist/iteration-preview.html`.
 
 ## Install
 
 Use a running [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) instance. Tested with Pi Roam 1.12.0 and Node 26.15.1. Review plugin source before installing: plugins run as trusted code on your Pi.
 
-For the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
+For Handoffs and the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
 
 ```sh
 pi-roam plugin install git:github.com/jrszilard/pi-roam-engineering-studio@main
