@@ -627,3 +627,16 @@
   .es-top [data-el=benchCount] {display:none}
   .es-studio .es-top nav button {padding-inline:2px;font-size:11.5px}
 }
+
+/* Session pane: the Review stays mounted below the scope line, even on narrow screens. */
+.es-scoped-pane { display:flex; flex-direction:column; height:100%; min-width:0; min-height:0 }
+.es-scoped-pane > .es-host { flex:1 1 0; min-height:0 }
+.es-scope-bar, .es-scope-notice { color:#203d49; background:#f1f7f7; font:13px/1.45 system-ui,sans-serif }
+.es-scope-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:5px 14px; border-bottom:1px solid #d6e3e5 }
+.es-scope-bar > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
+.es-scope-bar select, .es-scope-bar button, .es-scope-notice button { font:inherit; color:#0c5955; padding:5px 10px; border:1px solid #84aeac; border-radius:7px; background:#fff; max-width:100%; cursor:pointer }
+.es-scope-notice { display:flex; flex-direction:column; gap:12px; align-items:flex-start; max-width:420px; margin:24px auto; padding:20px; border-radius:12px; overflow-wrap:anywhere }
+.es-scope-notice strong { font-size:17px }
+.es-scope-notice button { padding:8px 14px; background:#096961; color:#fff; border:0; font-weight:600 }
+.es-scope-notice button:disabled { opacity:.65; cursor:wait }
+.es-scope-notice [role=alert] { color:#973527 }

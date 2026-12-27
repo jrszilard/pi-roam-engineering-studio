@@ -3,15 +3,16 @@ import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { defineFacet, lit, nul, obj, sessionOf, str, Translations, union, type SessionId, type Static } from '@earendil-works/pi-roam/v1';
 import type { ModelChoice } from '@earendil-works/pi-roam/v1/harness';
 import type { ProviderRows } from '@earendil-works/pi-roam/v1/providers';
-import { ConversationChoice, ROOT_MAIN, SessionWorkspace } from '@earendil-works/pi-roam/v1/sessions';
+import { ConversationChoice, ROOT_MAIN } from '@earendil-works/pi-roam/v1/sessions';
 import {
-  EditIcon, plugin, Recommended, slotOf, thingPage, type ThingViewProps, type RouteShape, useAction, useHeld, useHost, useThing, useLinks, useMe,
+  command, EditIcon, plugin, slotOf, thingPage, type ThingViewProps, type RouteShape, useAction, useHeld, useHost, useThing, useLinks, useMe,
 } from '@earendil-works/pi-roam/v1/web';
 import { ModelPicker, useSessionModels } from '@earendil-works/pi-roam/v1/web/providers';
 import { type SessionAgent, useSessionAgent } from '@earendil-works/pi-roam/v1/web/sessions';
-import { entryRenderer, type EntryRendererProps } from '@earendil-works/pi-roam/v1/web/transcript';
+import { entryRenderer, SessionParts, sidePart, type EntryRendererProps } from '@earendil-works/pi-roam/v1/web/transcript';
 import { type Asked, Question, Review, ReviewView, messages, studio } from './contract.ts';
 import { workerPanel } from './job-panel.js';
+import { LocalReviewNotice, OpenStudio, StudioCommands, StudioPane, StudioTab, StudioTabName } from './studio-pane.tsx';
 import { mount } from './studio.js';
 import { inspectPin } from './review.js';
 import { packet } from './packet.js';
@@ -54,7 +55,13 @@ export default defineFacet((_host, self) => {
       read, route, keepMounted: true }],
   });
   entryRenderer(self, Question, QuestionCard);
-  self.contribute(Recommended, [{ place: SessionWorkspace, kinds: [Review] }]);
+  command(self, OpenStudio);
+  self.contribute(SessionParts, [sidePart({
+    token: StudioTab, title: OpenStudio.title, icon: EditIcon, tabName: StudioTabName,
+    // No workspace or Review ID in the route; resolve from the session even on a restored tab.
+    route: { parse: () => ({ value: undefined, inner: [] }), format: () => [] },
+    component: SessionStudio, commands: StudioCommands, keepMounted: true,
+  })]);
   self.contribute(Translations, messages.translations);
 });
 
@@ -120,7 +127,23 @@ function describeModel(models: readonly ProviderRows[] | undefined, value: Model
   };
 }
 
-function Studio({ held, thing, workspace, route: position }: ThingViewProps<typeof Review, typeof read, number | null>) {
+type StudioProps = ThingViewProps<typeof Review, typeof read, number | null>;
+function SessionStudio({ session }: { session: SessionId }) {
+  return <StudioPane session={session}>{thing =>
+    <SessionReview key={thing} session={session} thing={thing} />
+  }</StudioPane>;
+}
+
+function SessionReview({ session, thing }: { session: SessionId; thing: StudioProps['thing'] }) {
+  // Use the current session's grant (not the project's), including for markups and questions sent to chat.
+  const hold = useThing(Review, session, thing, read);
+  if (hold.kind !== 'ready') return <div className="es-scope-notice" role="status">
+    {hold.kind === 'loading' ? 'Opening Engineering Studio…' : 'Review unavailable. Check access and reopen Studio.'}
+  </div>;
+  return <Studio workspace={session} thing={thing} held={hold.held} />;
+}
+
+function Studio({ held, thing, workspace, route: position }: Omit<StudioProps, 'route'> & { route?: StudioProps['route'] }) {
   const root = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof mount> | null>(null);
   const me = useMe();
@@ -236,12 +259,13 @@ function Studio({ held, thing, workspace, route: position }: ThingViewProps<type
     });
   });
   useLayoutEffect(() => {
-    if (position.value === null) return;
+    if (!position || position.value === null) return;
     instance.current?.reopen(position.value);
     position.replace(null);
-  }, [thing, workspace, position.value]);
+  }, [thing, workspace, position?.value]);
   return (
     <div className="es-host">
+      {position && <LocalReviewNotice workspace={workspace} thing={thing} />}
       {multiModel && agentHold.kind === 'ready' ? (
         <SessionModelBar session={session} agent={agentHold.held} models={models} value={activeChoice} />
       ) : null}

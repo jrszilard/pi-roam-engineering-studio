@@ -28,7 +28,16 @@ pi-roam plugin install ./pi-roam-engineering-studio-main
 
 For a named Pi, add `--pi YOUR_PI` to the command. Pick **one** installation method. If `pi-roam plugin list` already shows `lakeshore.engineering`, use a separate Pi to try this edition rather than overwriting an existing installation. Git installation requires repository access; the extracted folder does not. No build step, API key, slicer or printer is required.
 
-Open a session and add an **Engineering Studio** review beside chat. Pi Roam remembers the last saved design you viewed per review, person and device.
+### Open the right Studio
+
+In a session, use the tab bar’s **+ → Open Engineering Studio**, or find **Open Engineering Studio** in the command menu. Repeating the command focuses the same tab. The tab shows its scope.
+
+- **Inside a project:** the tab opens the nearest Pi Roam project’s Review. Sessions there share its designs, markups and history. A different project has its own Studio, even if the projects have the same name or use the same disk folder.
+- **Outside a project:** the Review belongs to this session, not to Global. Another standalone session can have its own.
+- **First use:** choose **Create project Studio** or **Create session Studio** if offered. Project creation can make work visible to other people with project access. Opening a tab alone never creates or copies data.
+- **Several Reviews in one place:** choose one in the dropdown. The device remembers your choice for that place, subject to current access. Individual Reviews still open directly. **New…** makes a separate item; it is not the shortcut for opening Studio. Older session-only Reviews stay separate and offer **Open project Studio** when viewed in a project session.
+
+Pi Roam remembers the last saved design you viewed per Review, person and device.
 
 ### Upgrading a standalone Review
 

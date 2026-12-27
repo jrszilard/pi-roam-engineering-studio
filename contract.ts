@@ -5,7 +5,7 @@ import { studio } from './plugin.ts';
 export { studio };
 
 export const messages = studio.messages({
-  en: { title: 'Engineering Studio', read: 'Read', pin: 'Pin questions and add review notes', operate: 'Manage isolated workers', publish: 'Publish 3D workshop scenes' }
+  en: { title: 'Engineering Studio', openStudio: 'Open Engineering Studio', read: 'Read', pin: 'Pin questions and add review notes', operate: 'Manage isolated workers', publish: 'Publish 3D workshop scenes' }
 });
 
 export const ReviewView = studio.view('review');
