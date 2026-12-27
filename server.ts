@@ -5,7 +5,7 @@ import { Gives, ServerRuntime, WorkspaceKindOf, thingServer } from '@earendil-wo
 import { Review, studio } from './contract.ts';
 import { workerQueue } from './job-server.ts';
 import { journalIntact } from './journal.js';
-import { ask, sendMarkupReview, sendHandoffQuestion } from './ask.ts';
+import { ask, sendVisualReview, sendMarkupReview, sendHandoffQuestion } from './ask.ts';
 import { inspectHandoff, handoffQuestion } from './handoff-server.ts';
 import { packet } from './packet.js';
 import { inspectPin } from './review.js';
@@ -174,10 +174,22 @@ export default defineFacet(host => {
         logIteration: async (raw, ctx) => {
           let req;
           try { req = JSON.parse(raw); } catch { throw invalid('args','Invalid iteration JSON.'); }
+          if(req?.action==='visual'){
+            if(ctx.principal?.kind!=='person')throw forbidden('Only a person can submit a visual review.');
+            if(req.study || req.point!=null)throw invalid('args','Only scene views are available in this edition.');
+            return append(req,ctx);
+          }
           if (!['feedback','group','archive','restore'].includes(req?.action)) throw invalid('args','Unknown iteration action.');
           return append(req,ctx);
         },
         removeScene: async () => { throw invalid('args','Use Archive on the exact snapshot instead.'); },
+        discussVisual:async({id},ctx)=>{
+          const b=evolution(await until(timeline,()=>true,ctx));
+          const row=b.visuals.find((r:{id:string})=>r.id===id),v=b.byKey.get(row?.snapshot);
+          if(!row||!v||b.latest.get(v.scene.id)?.archived)throw invalid('args','Choose a saved visual review.');
+          await sendVisualReview({workspace,given,place,host:runtime.value.host},thing,{title:v.scene.title,revision:v.scene.revision,visual:row},ctx);
+          return row.id;
+        },
         handoffReview: async ({ op, key }, ctx) => {
           if (!(await isOwner(ctx))) throw forbidden('Handoffs are private to the Pi owner.');
           const packet = await inspectHandoff(op,key);

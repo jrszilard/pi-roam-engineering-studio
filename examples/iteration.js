@@ -38,6 +38,8 @@ export function iterationExample() {
   publish('v1'); publish('v1',true);
   save({action:'feedback',snapshot:'travel',kind:'test',words:'It rubs on the way back.',observed:'Resistance on return',issue:'Carriage rubs during return',hypothesis:'Guide gap may be too small',proposed:'Narrow the carriage by 2 mm.'});
   save({action:'feedback',snapshot:'travel',kind:'test',words:'The stroke is too short.',issue:'Stops before reaching the pad'});
+  save({action:'visual',snapshot:'travel',part:'lever',first:'I noticed the lift tab before the end stop.',
+    choice:'revisit',change:'Make the stop easier to identify, then ask where the carriage will stop.'});
   publish('v2'); publish('v2',true);
   save({action:'feedback',snapshot:'travel:2',kind:'test',words:'Now it reaches the stop.',observed:'Reached the pad.',retestOf:'F2',outcome:'reported-fixed'});
   save({action:'feedback',snapshot:'travel:2',kind:'constraint',words:'Keep the base mounting locations unchanged.'});

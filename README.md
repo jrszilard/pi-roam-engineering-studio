@@ -4,6 +4,10 @@ Inspect a mechanism beside your Pi Roam conversation. Move a slider, pin the fac
 
 **Try it first:** open **+ New from chat → Try sample moving latch**, play the motion, then turn on **Markup 3D**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Download JSON** to take the assembly with you.
 
+**Visual review on `main`:** open a current saved scene in **Design → Visual review**. Pick a first action before revealing labels, compare alternative finishes on a part, and inspect how the pieces go together. **Findings → Try a change → Save to Evolution** records one next experiment. When a new revision of that same view appears, **Compare** lets you revisit the suggestion without losing the camera angle. A visual improvement never closes a physical test issue.
+
+To try the loop without saving a real Review, use `npm run preview -- --iteration` and open `dist/iteration-preview.html`. The synthetic slide fixture includes an open visual question about its stop. Select **Compare VR1** to judge the revision, or **Visual review** to start a fresh round.
+
 **Version tree & assembly on `main`:** use **+ New from chat → Add exploded assembly example** to save the synthetic inspection station to your Review. In **Design** or **Evolution**, open **Version tree & assembly**. To explore without saving anything, run `npm run preview -- --assembly` after installing development dependencies and open `dist/assembly-preview.html`.
 
 - **Whole assembly:** drag the station or its separate guide study to rotate. Use **Assemble / Explode** to separate the parts, and **Left / Centre / Right** to change the working position. The dashed line shows a matching function, not a mounting point.
@@ -20,7 +24,7 @@ This standalone edition includes a **synthetic example only**. It has no print l
 
 Use a running [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam) instance. Tested with Pi Roam 1.12.0 and Node 26.15.1. Review plugin source before installing: plugins run as trusted code on your Pi.
 
-For the assembly inspector, Handoffs and the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
+For Visual review, the assembly inspector, Handoffs and the iteration workspace, install the current development branch. The [v0.1.0 release](https://github.com/jrszilard/pi-roam-engineering-studio/releases/tag/v0.1.0) predates these features.
 
 ```sh
 pi-roam plugin install git:github.com/jrszilard/pi-roam-engineering-studio@main

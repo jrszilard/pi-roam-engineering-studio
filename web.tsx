@@ -21,6 +21,7 @@ import { pilot } from './pilot.js';
 import './studio.css';
 // Serve plate styles with the other web facet assets. The page rejects inline style elements.
 import './handoff.css';
+import './visual.css';
 import './assembly.css';
 
 const NO_READ = [] as const;
@@ -218,6 +219,10 @@ function Studio({ held, thing, workspace, route: position }: Omit<StudioProps, '
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A save is already in progress.');
       return result.value;
     } : null);
+    instance.current?.syncVisual(write ? async (id:string)=>{
+      const result=await action.run(ctx=>write.discussVisual({id},ctx));
+      if(result.kind!=='done')throw Error(result.kind==='failed'?result.error:'Chat share interrupted.');
+    }:null);
     const reader = held.can.read;
     const plateOwner = me?.kind === 'person' && me.owner;
     instance.current?.syncHandoffs(plateOwner && reader ? async (op:'list'|'open'|'check',key:string) => {

@@ -103,3 +103,41 @@ test('organize v1 snapshots via a native Review callback; detect unsupported com
   click('[data-do=evolution]');click('[data-snapshot=frame]');
   assert.equal(root.querySelector('[data-compare-mode=previous]'),null);
 });
+
+test('a visual follow-up retains its camera and leaves the separate physical question open',async t=>{
+  const {click,$,change,root}=setup(t);
+  const panel='[data-el=visualView]';
+  const tap=key=>click(`${panel} [data-vr=${key}]`);
+  click('[data-el=visualDesign] [data-vr=recheck]');
+  assert.match($(panel).textContent,/Make the stop easier/);
+  click(`${panel} [data-cam=top]`);tap('compare0');
+  assert.equal($(`${panel} canvas`).dataset.comparison,'previous');
+  tap('compare1');assert.equal($(`${panel} [data-cam=top]`).getAttribute('aria-pressed'),'true');
+  tap('result0');change(`${panel} textarea`,'The stop pad stands out.','input');tap('save');
+  await new Promise(r=>setImmediate(r));
+  assert.match($(panel).textContent,/VR2 · Saved/);
+  assert.equal(root.querySelector('[data-vr=discuss]'),null);
+  tap('history');assert.match($('[data-el=visualHistory]').textContent,/VR1 → VR2/);
+  assert.equal(root.querySelector('[data-el=visualHistory] [data-vr=recheck]'),null);
+  click('[data-do=bench]');assert.match($('[data-el=testingView] .es-ev-issues').textContent,/1 open issue/);
+});
+
+test('a scene review keeps the original intact, requires a save and shares only a saved ID on request',async t=>{
+  const {click,$,change,root,rows,ui}=setup(t,true);
+  let sends=[];
+  const log=async req=>{const {raw,result}=appendIteration(rows,req,'person',17);if(raw)rows.push(raw);ui.syncScenes(rows,null,log);return result;};
+  ui.syncVisual(async id=>sends.push(id));ui.syncScenes(rows,null,log);
+  const panel='[data-el=visualView]',tap=key=>click(`${panel} [data-vr=${key}]`);
+  const original=evolution(rows).latest.get('travel').scene;
+  click('[data-el=visualDesign] [data-vr=review]');
+  change(`${panel} textarea`,'Which piece?','input');tap('reveal');tap('next');
+  change(`${panel} select`,'lever');tap('look1');tap('prefer1');tap('next');tap('stage1');
+  change(`${panel} textarea`,'Try <i>entry</i> marks','input');tap('next');
+  assert.equal(root.querySelector(`${panel} i`),null);assert.equal(evolution(rows).visuals.length,1);
+  tap('result0');change(`${panel} textarea`,'Show alignment.','input');tap('save');
+  await new Promise(r=>setImmediate(r));
+  const after=evolution(rows);assert.deepEqual(after.latest.get('travel').scene,original);
+  assert.match(after.visuals[1].finish,/lever: Amber/);assert.equal(after.visuals[1].study,'');
+  assert.deepEqual(sends,[]);tap('discuss');await new Promise(r=>setImmediate(r));
+  assert.deepEqual(sends,['VR2']);assert.equal($(`${panel} [data-vr=discuss]`).disabled,true);
+});

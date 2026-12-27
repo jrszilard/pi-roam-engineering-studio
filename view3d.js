@@ -954,3 +954,6 @@ export function createScene3D(container, callbacks = {}) {
 }
 
 export const createCaddy3D = createScene3D;
+
+// Worker drawings use the same polygon decomposition and base colors, never local files.
+export { v3dShapePolygons, v3dParseHex, v3dNormal };

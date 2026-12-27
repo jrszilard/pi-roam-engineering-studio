@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   bundle: true, platform: 'browser', format: 'iife', write: false, target: 'es2022',
 });
 const js = outputFiles[0].text;
-const css = (await Promise.all(['studio.css', 'assembly.css'].map(file=>readFile(file, 'utf8')))).join('\n');
+const css = (await Promise.all(['studio.css', 'assembly.css', 'visual.css'].map(file=>readFile(file, 'utf8')))).join('\n');
 if (/<\/script/i.test(js) || /<\/style/i.test(css)) throw Error('Unexpected HTML delimiter');
 const hash = createHash('sha256').update(js).digest('base64');
 const html = `<!doctype html>

@@ -71,6 +71,8 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       updated.revision = 'r2'; updated.parts[1].boxes[0][3] = 56;
       updated.evolution = {project:'Bench demo',version:'v2',previous:'chat-latch',change:'Shortened arm 2 mm'};
       await tools.lakeshore__engineering__review__publish_scene({review:pub.review,sceneJson:JSON.stringify(updated)});
+      const sketch = await tools.lakeshore__engineering__review__render_visual({review:pub.review,snapshot:'chat-latch:2',reference:'chat-latch',phase:50});
+      const visual = {mime:sketch.image.mimeType,prefix:sketch.image.data.slice(0,8),views:JSON.parse(sketch.result).leftToRight.map(v=>v.snapshot)};
       const after = JSON.parse((await tools.lakeshore__engineering__review__list_evolution({review:pub.review,snapshot:'chat-latch:2'})).result)[0];
       await tools.lakeshore__engineering__review__record_feedback({review:pub.review,kind:'test',snapshot:'chat-latch:2',words:'The shorter arm moves freely.',observed:'Free movement',retestOf:'F1',outcome:'reported-fixed',evidence:'Sample B'});
       const retested = JSON.parse((await tools.lakeshore__engineering__review__list_evolution({review:pub.review})).result)[0];
@@ -84,7 +86,7 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       const prods = await tools.lakeshore__engineering__review__list_products({});
       const guide = await tools.lakeshore__engineering__review__list_products({product:'guide'});
       const comps = await tools.lakeshore__engineering__review__list_products({product:'compartments'});
-      return { pub, grouped, feedback, history, loop, scenes, single, all, marks, bench, mem, prods, guide, comps };
+      return { pub, grouped, feedback, history, loop, visual, scenes, single, all, marks, bench, mem, prods, guide, comps };
     `;
     agent.respond([
       fauxAssistantMessage([fauxToolCall('codemode', { code })], { stopReason: 'toolUse' }),
@@ -98,6 +100,7 @@ test('the agent inspects the original pin, not the most recent reach', async t =
     assert.equal(out.pub.sceneId, 'chat-latch');
     assert.equal(out.grouped.result,'saved');
     assert.equal(out.feedback.result,'F1');
+    assert.deepEqual(out.visual,{mime:'image/png',prefix:'iVBORw0K',views:['chat-latch','chat-latch:2']});
     assert.deepEqual(out.loop,{open:['F1'],tip:56,closed:[],evidence:'Sample B'});
     const history = JSON.parse(out.history.result)[0];
     assert.equal(history.snapshots[0].project,'Bench demo');

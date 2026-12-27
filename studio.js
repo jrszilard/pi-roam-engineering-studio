@@ -16,6 +16,7 @@ import { MAX_BENCH, benchRow, inspectBench } from './bench.js';
 import { renderBenchPanel } from './bench-panel.js';
 import { renderMemoryPanel } from './memory-panel.js';
 import { renderChecksPanel } from './checks-panel.js';
+import { visualBrowser } from './visual-panel.js';
 import { assemblyBrowser } from './assembly-panel.js';
 import { assemblyScene, exampleDigest, exampleMatches, exampleText } from './assembly-example.js';
 import { handoffPanel } from './handoff-panel.js';
@@ -87,6 +88,9 @@ function layout(native) {
         </details>
         <div class="es-product-custom" data-el="customScenes"></div>
       </div>
+      <div data-el="visualDesign" hidden></div>
+      <div data-el="visualHistory" hidden></div>
+      <div data-el="visualView" hidden></div>
       <div data-el="designAssembly" hidden></div>
       <div data-el="assemblyLinks" hidden></div>
       <div data-el="assemblyView" hidden></div>
@@ -236,6 +240,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   let awaitingDesign = true;
   let activeProduct = 'caddy', activeSceneId = null, viewMode = '2d', caddy3d = null;
   const openSnapshot = key => switchProduct('scene',key);
+  const visuals = visualBrowser({root:el.visualView,design:el.visualDesign,history:el.visualHistory,go:setNav,open:openSnapshot,fail:e=>fail(e),pose:()=>scenePanelApi?.pose?.()});
   const assemblies = assemblyBrowser({root:el.assemblyView,design:el.designAssembly,history:el.assemblyLinks,go:setNav,open:openSnapshot});
   // No file lookup or remote provider. Only the exact bundled sample is available.
   let previewFocus = null;
@@ -243,7 +248,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     if (digest !== exampleDigest || !exampleMatches(book.byKey.get(key))) throw Error('Example unavailable.');
     return exampleText;
   }, lastAssembly ?? {read:()=>previewFocus, set:v=>{previewFocus=v;}});
-  function syncAssemblyLinks() {
+  function syncDesignLinks() {
+    visuals.sync(iterationState(),activeScreen);
     const items = book.items.filter(exampleMatches);
     assemblies.sync({items}, items.find(item => item.key === activeSceneId), activeScreen);
   }
@@ -253,19 +259,19 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       save: logIteration && !historyError ? async input => {
         if (!active || !logIteration || historyError) throw Error('Reopen the review to check access.');
         const result = await logIteration(input);
-        notify(input.action === 'feedback' ? `${result} · Note saved to Testing` : 'View history updated.');
+        if(input.action!=='visual')notify(input.action === 'feedback' ? `${result} · Note saved to Testing` : 'View history updated.');
         return result;
       } : null };
   }
   function refreshPanels() {
-    syncAssemblyLinks();
+    syncDesignLinks();
     if (activeScreen === 'evolution') renderEvolution(el.evolutionView,iterationState());
     if (activeScreen === 'bench') renderTesting(el.testingView,iterationState());
     if (activeScreen === 'memory') renderProjectKnowledge(el.projectKnowledge,iterationState());
     if (historyError) notify('History cannot be verified. Changes are disabled. Reopen this review.');
   }
   function renderProductBar() {
-    syncAssemblyLinks();
+    syncDesignLinks();
     renderViewPicker(el.customScenes,iterationState());
     el.benchCount.textContent = String(benchRows.length + book.notes.length);
     el.studyFooter.hidden = activeScreen !== 'review' || activeProduct !== 'caddy';
@@ -292,7 +298,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   }
   function setNav(screen) {
     activeScreen = screen;
-    const tab = screen === 'assembly' ? 'evolution' : screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
+    const tab = screen === 'visual' ? 'review' : screen === 'assembly' ? 'evolution' : screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
     for (const k of ['review', 'evolution', 'handoffs', 'bench', 'memory']) {
       const btn = action(k);
       if (btn) btn.toggleAttribute('aria-current', k === tab);
@@ -304,6 +310,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     el.caddySheet.hidden = !onReview || activeProduct !== 'caddy';
     el.explorerView.hidden = !onReview || (activeProduct !== 'guide' && activeProduct !== 'compartments');
     el.sceneView.hidden = !onReview || activeProduct !== 'scene';
+    el.visualView.hidden=screen!=='visual';
     el.assemblyView.hidden = screen !== 'assembly';
     el.evolutionView.hidden = screen !== 'evolution';
     el.testingView.hidden = screen !== 'bench';
@@ -1391,6 +1398,10 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       explorerApi?.refresh?.();
       scenePanelApi?.refresh?.();
     },
+    syncVisual(discuss) {
+      // Only saved scene geometry; no private media provider or local file lookup.
+      visuals.access(discuss);
+    },
     syncScenes(saved, onPublish, onLog) {
       const changed = sceneRows.length !== saved.length || saved.some((raw,i) => raw !== sceneRows[i]) || Boolean(onLog) !== Boolean(logIteration);
       publishScene = onPublish;
@@ -1479,6 +1490,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       if (action('save')) action('save').disabled = !save || pending;
       if (changed && modal.open && el.detail.querySelector('.es-pins button')) list();
     },
-    destroy(){active=false;assemblies.destroy();library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
+    destroy(){active=false;visuals.destroy();assemblies.destroy();library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
   };
 }

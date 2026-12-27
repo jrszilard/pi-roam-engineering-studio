@@ -1,0 +1,227 @@
+/* External, scoped light DOM. Review panels adapt to the Studio pane, not the desktop. */
+.es-studio .es-visual {
+  container: vr / inline-size;
+  min-width: 0;
+  --vr-line: #d5e1e6;
+  color: #173447;
+  font:
+    14px/1.48 Inter,
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.es-visual :is(.vr-sheet, .vr-content, .vr-strip, .vr-card) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  min-width: 0;
+}
+.es-visual .vr-sheet {
+  max-width: 1030px;
+  margin: auto;
+  padding: clamp(12px, 3cqw, 26px);
+  gap: 10px;
+}
+.es-visual .vr-strip {
+  padding: 11px 15px;
+  background: #fff;
+  border: 1px solid var(--vr-line);
+  border-radius: 13px;
+  margin: 0 0 12px;
+  gap: 9px;
+}
+.es-visual .vr-card {
+  padding: 13px;
+  border: 1px solid var(--vr-line);
+  border-radius: 11px;
+  background: #f9fbfc;
+  margin: 8px 0;
+  gap: 6px;
+}
+.es-visual .vr-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.es-visual .vr-head {
+  justify-content: space-between;
+}
+.es-visual .vr-note,
+.es-visual .vr-line {
+  font:
+    13px/1.48 Inter,
+    system-ui,
+    sans-serif;
+  color: #536b7b;
+  margin: 0;
+  white-space: pre-line;
+  max-width: 82ch;
+  min-width: 0;
+}
+.es-visual .vr-line {
+  font-size: 14px;
+  color: #17374a;
+}
+.es-visual .vr-title {
+  font:
+    660 clamp(16px, 2.5cqw, 21px)/1.26 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.3px;
+  margin: 0;
+}
+.es-visual .vr-sheet > .vr-title {
+  font-size: clamp(19px, 3.5cqw, 26px);
+}
+.es-visual .vr-kicker {
+  font:
+    700 11px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #006a64;
+}
+.es-visual .vr-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    620 13px/1.25 Inter,
+    system-ui,
+    sans-serif;
+  border: 1px solid #c4d5da;
+  color: #214658;
+  min-height: 36px;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+  background: white;
+  border-radius: 9px;
+  padding: 9px 13px;
+  white-space: normal;
+  cursor: pointer;
+}
+.es-visual .vr-button[aria-pressed='true'],
+.es-visual .vr-button:hover:not(:disabled) {
+  border-color: #5faf9b;
+  color: #00635a;
+  background: #e5f4f0;
+}
+.es-visual .vr-button:is(.vr-primary, [data-vr='review'], [data-vr='recheck']) {
+  color: white;
+  background: #086c64;
+  border-color: #086c64;
+  justify-self: start;
+}
+.es-visual .vr-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.es-visual .vr-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #eaf1f3;
+  border-radius: 12px;
+  gap: 4px;
+  padding: 4px;
+  align-items: stretch;
+}
+.es-visual .vr-steps button {
+  background: none;
+  border: 1px solid transparent;
+  padding: 8px 3px;
+}
+.es-visual .vr-steps button[aria-pressed='true'] {
+  background: #fff;
+  border-color: #d5e3e6;
+  box-shadow: 0 1px 4px #11244011;
+}
+.es-visual .vr-options {
+  gap: 5px;
+}
+.es-visual .vr-callout {
+  background: #eaf6f3;
+  border-radius: 12px;
+  padding: 14px;
+  color: #075e55;
+}
+.es-visual .vr-callout .vr-note {
+  color: #335e62;
+  margin: 4px 0 0;
+}
+.es-visual :is(.vr-field, .vr-select) {
+  display: grid;
+  gap: 6px;
+  font-weight: 620;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+}
+.es-visual .vr-field textarea,
+.es-visual .vr-select select {
+  font:
+    14px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  background: #fafcfc;
+  border-radius: 9px;
+  border: 1px solid #c7d6de;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 12px;
+  color: #223e4b;
+  resize: vertical;
+}
+.es-visual .vr-field textarea {
+  min-height: 65px;
+}
+.es-visual .vr-select {
+  flex: 1 1 170px;
+}
+.es-visual .vr-stage {
+  height: clamp(360px, 48vh, 550px);
+  border-radius: 11px;
+  border: 1px solid var(--vr-line);
+  overflow: hidden;
+}
+.es-visual .vr-stage .es-3d-canvas {
+  min-height: 200px;
+}
+.es-visual .vr-stage .es-3d-parts {
+  max-height: 100px;
+  overflow: auto;
+}
+.es-visual summary {
+  cursor: pointer;
+  font-weight: 620;
+  color: #076961;
+}
+.es-visual :is(button, summary, textarea, select, canvas):focus-visible {
+  outline: 3px solid #239d8c;
+  outline-offset: 2px;
+}
+@container vr (max-width:560px) {
+  .es-visual .vr-steps button {
+    font-size: 11px;
+    padding: 6px 1px;
+  }
+  .es-visual .vr-steps {
+    gap: 1px;
+  }
+  .es-visual .vr-button {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  .es-visual .vr-content {
+    gap: 10px;
+  }
+  .es-visual .vr-step {
+    gap: 2px;
+  }
+  .es-visual .vr-strip {
+    padding: 10px;
+  }
+}

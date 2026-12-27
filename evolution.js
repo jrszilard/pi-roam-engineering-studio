@@ -1,5 +1,6 @@
 // First publication keeps its original scene ID, including for old markup and saved selections.
 // Later snapshots have a reserved :N suffix (not valid inside a workshop-scene ID).
+import { visualStep, visualDuplicate } from './visual-log.js';
 import { MAX_SCENES, makeScene, inspectScene } from './scene.js';
 
 const evBytes = new TextEncoder();
@@ -75,6 +76,7 @@ function evStep(book, input, validated = null) {
     item.archived = action === 'archive';
     return { ...head, snapshot };
   }
+  if (action === 'visual') return visualStep(book,head,item,input);
   if (action !== 'feedback') throw Error('Unknown review action.');
   const kind = input.kind;
   if (!evKinds.includes(kind)) throw Error('Choose test, idea, decision or constraint.');
@@ -102,7 +104,7 @@ function evStep(book, input, validated = null) {
 // Build a fresh projection. Original v1 scene rows are read-only and never rewritten.
 export function evolution(rows) {
   if (!Array.isArray(rows) || rows.length > evLimit.events) throw Error('Review history limit reached. Start another review.');
-  const book = { items: /** @type {object[]} */ ([]), notes: /** @type {{id:string,snapshot:string}[]} */ ([]), latest: new Map(), byKey: new Map(), bytes: 0, events:rows.length };
+  const book = { visuals: /** @type {{id:string,snapshot:string}[]} */ ([]), items: /** @type {object[]} */ ([]), notes: /** @type {{id:string,snapshot:string}[]} */ ([]), latest: new Map(), byKey: new Map(), bytes: 0, events:rows.length };
   for (const raw of rows) {
     if (typeof raw !== 'string' || (book.bytes += evBytes.encode(raw).length) > evLimit.bytes) throw Error('Review history exceeds 3 MiB. No history was dropped.');
     const parsed = JSON.parse(raw);
@@ -165,7 +167,12 @@ export function appendIteration(rows, request, by, at) {
     if (by === 'chat') throw Error('Only a person can archive or restore views.');
     if (evGet(book,request.snapshot).archived === (request.action === 'archive')) return {raw:null,result};
   }
+  if (request.action==='visual' && by==='person') {
+    const duplicate=visualDuplicate(book,input);
+    if(duplicate)return {raw:null,result:duplicate};
+  }
   const op = evStep(book, input, validated);
+  if(op.action==='visual')result=book.visuals.at(-1).id;
   if (op.action === 'publish') result = book.items.at(-1).key;
   if (op.action === 'feedback') {
     const note = book.notes.at(-1);

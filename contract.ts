@@ -99,11 +99,16 @@ export const ReviewV2 = ReviewV1.evolve(e => e
   .changeTick('contribute', { gives: ['read', 'pin', 'ask', 'addNote', 'addMarkup', 'removeMarkup', 'sendMarkups', 'addBench', 'removeBench', 'publishScene', 'removeScene', 'logIteration'] }));
 
 // No new stored values. Older Review clients need not know about the private library.
-export const Review = ReviewV2.evolve(e => e
+export const ReviewV3 = ReviewV2.evolve(e => e
   .addMethod('handoffReview', obj({ op: union([lit('list'),lit('open'),lit('check')]), key: str({max:64}) }), str())
   .addMethod('askHandoff', obj({ key: str({min:64,max:64}), point: str({min:2,max:6144}) }), str())
   .changeTick('read', { gives: ['questions','jobs','notes','markups','bench','scenes','boot','preferences','timeline','handoffReview'] })
   .changeTick('contribute', { gives: ['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff'] }));
+
+// The transcript receives only the saved visual entry on explicit submission.
+export const Review = ReviewV3.evolve(e => e
+  .addMethod('discussVisual',obj({id:str({min:3,max:12})}),str())
+  .changeTick('contribute',{gives:['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff','discussVisual']}));
 
 // The transcript gets a reference, not a permanent second copy of a person's question.
 export type Asked = { version: 1; review: IdOf<typeof Review>; index: number; binding: string };
