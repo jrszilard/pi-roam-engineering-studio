@@ -73,27 +73,27 @@ export function renderViewPicker(container, {book, active, open, local, focus}) 
   const current = active ?? visible.at(-1);
   if (current) {
     const versions = evGroupBy(projects.get(current.project), item => item.version);
-    const toOptions = groups => [...groups].map(([name,items]) => [name,`${name || 'Ungrouped views'} (${items.length})`]);
+    const toOptions = groups => [...groups].map(([name]) => [name,name || 'Ungrouped views']);
     if (projects.size > 1 || current.project) container.append(evSelect('Project',toOptions(projects),current.project, name => open(projects.get(name).at(-1).key)));
     if (current.project) container.append(evSelect('Design version',toOptions(versions),current.version, version => { const options=versions.get(version); open((options.find(i=>i.scene.id===current.scene.id) ?? options[0]).key); }));
     const items = versions.get(current.version);
     const picker = evEl('div','es-ev-views');
-    if (items.length > 5) {
+    if (items.length > 3 || !active) {
       const choice = evSelect('Design view',[['','Select view…'],...items.map(i => [i.key,evName(i)])],active?.key ?? '',key => { if (key) open(key); });
       picker.append(choice);
-    }
-    for (const i of items) {
-      const btn = evButton(i.scene.title + ' ',null,'es-product-scene');
+    } else for (const i of items) {
+      const prefix = i.scene.title.split(' | ')[0];
+      const unique = items.filter(item=>item.scene.title.split(' | ')[0]===prefix).length === 1;
+      const btn = evButton(unique && prefix ? prefix : i.scene.title,null,'es-product-scene');
+      btn.setAttribute('aria-label',evName(i));
       btn.dataset.customScene = i.key;
       btn.setAttribute('aria-pressed',String(active === i));
-      btn.append(evEl('span','',i.seq > 1 ? `${i.scene.revision} · #${i.seq}` : i.scene.revision));
-      // Keep keyboard navigation available via the compact selector for large projects.
-      btn.hidden = items.length > 5;
+      btn.title = evName(i);
       picker.append(btn);
     }
     container.append(picker);
   }
-  if (storage(book).near) container.append(evEl('span','es-ev-flag','Near capacity · see Evolution'));
+  if (storage(book).near) container.append(evEl('span','es-ev-flag','Near capacity · see History'));
   for (const sc of local.values()) {
     const btn = evButton(sc.title,null,'es-product-scene'); btn.dataset.customScene = sc.id;
     btn.setAttribute('aria-pressed',String(focus === sc.id)); container.append(btn);
@@ -131,16 +131,36 @@ function evOrganizer(parent, state) {
 export function renderEvolution(container, state) {
   const {book, active, open, save, questions, fail, download} = state;
   const wrap = evEl('div','es-r2-wrap es-evolution');
-  const head = evHeader('Evolution',`${book.items.length} snapshots · ${book.latest.size} views. Open a snapshot to inspect it or compare it with its predecessor.`);
+  const head = evHeader('History',`${book.latest.size} views · ${book.items.length} snapshots`);
   const actions = evActions();
   if (save && book.items.length) actions.append(evButton('Organize views',()=>evOrganizer(wrap,state),'es-ev-primary'));
   actions.append(evButton('Compare pinned questions',questions));
   head.append(actions); wrap.append(head);
   const usage = storage(book);
-  wrap.append(evEl('p',usage.near ? 'es-ev-issues' : 'es-ev-meta',
+  if (usage.near) wrap.append(evEl('p','es-ev-issues',
     `${usage.views}/${usage.maxViews} views · ${usage.snapshots}/${usage.maxSnapshots} snapshots · ${usage.events}/${usage.maxEvents} events · ${(usage.bytes/1048576).toFixed(2)} of 3 MiB` +
-    (usage.near ? ' — Nearly full. Continue in a new Review. Archiving hides views but preserves their data.' : '')));
+    ' — Nearly full. Continue in a new Review. Archiving hides views but preserves their data.'));
   if (!book.items.length) wrap.append(evHelp('Publish or import a scene in Design. Each revision will be saved here. For the caddy example, compare pinned questions instead.'));
+  const filters = evActions();
+  const versions = evEl('div','es-ev-results');
+  const feed = evEl('div','es-ev-results');
+  const issues = openIssues(book);
+  const groups = [['Versions',null],['Open issues',issues],['Notes',book.notes]];
+  for (const [label,notes] of groups) {
+    const button = evButton(notes?.length ? `${label} · ${notes.length}` : label, () => {
+      for (const b of filters.children) b.setAttribute('aria-pressed',String(b === button));
+      versions.hidden = !!notes;
+      feed.replaceChildren();
+      feed.hidden = !notes;
+      if (!notes) return;
+      if (!notes.length) feed.append(evHelp('Nothing recorded here.'));
+      for (const n of [...notes].reverse()) feed.append(evNoteCard(book,n,open));
+    });
+    button.setAttribute('aria-pressed',String(!notes));
+    filters.append(button);
+  }
+  feed.hidden = true;
+  if (book.items.length) wrap.append(filters,versions,feed);
   const projects = evGroupBy([...book.items].reverse(),i => i.project);
   const order = [...projects.keys()].sort((a,b) => Number(b === active?.project) - Number(a === active?.project));
   for (const project of order) {
@@ -153,13 +173,16 @@ export function renderEvolution(container, state) {
       download(JSON.stringify({project, snapshots:items.map(describeSnapshot), feedback:book.notes.filter(n=>keys.has(n.snapshot))},null,2),'project-notes.json');
     }));
     block.append(header);
-    if (project && openIssues(book,items[0]).length) block.append(evOpenList(book,items[0],open));
     for (const [version, group] of evGroupBy(items, i => i.version)) {
-      const node = evEl('article','es-ev-step es-panel es-r2-card');
-      if (group.includes(active)) node.classList.add('is-current');
-      const heading = evEl('div','es-r2-head');
-      heading.append(evEl('strong','es-ev-version',version || 'Views without a version'),evEl('span','es-ev-meta',`${group.length} snapshot${group.length===1?'':'s'}`));
+      const node = evEl('details','es-ev-step es-panel es-r2-card');
+      node.open = group.includes(active);
+      if (node.open) node.classList.add('is-current');
+      const pending = issues.filter(n => group.includes(book.byKey.get(n.snapshot)));
+      const heading = evEl('summary','',version || 'Views without a version');
+      heading.append(evEl('span','es-ev-meta',` · ${group.length} snapshot${group.length===1?'':'s'}`));
+      if (pending.length) heading.append(evEl('span','es-ev-flag',`${pending.length} open`));
       node.append(heading);
+      if (pending.length) node.append(evOpenList(pending,open,'in group'));
       const same = group.every(i=>i.change===group[0].change && i.why===group[0].why);
       const story = (where, i) => { if (i.change) where.append(evEl('p','es-ev-line',i.change)); if (i.why) where.append(evHelp(`Why: ${i.why}`)); };
       if (same) story(node,group[0]);
@@ -171,9 +194,13 @@ export function renderEvolution(container, state) {
         const count = book.notes.filter(n => n.snapshot === item.key).length;
         const latest = book.latest.get(item.scene.id) === item;
         links.append(evEl('span','es-ev-meta',[evSince(item.at), count ? `${count} notes` : '', item.archived ? 'Archived' : latest ? 'Latest view' : 'Earlier view'].filter(Boolean).join(' · ')));
-        if (latest && save) links.append(evButton(item.archived ? 'Restore' : 'Archive',async()=>{
-          try { await save({action:item.archived ? 'restore' : 'archive',snapshot:item.key}); } catch(err){ fail(err); }
-        }));
+        if (latest && save) {
+          const manage = evEl('details','es-manage');
+          manage.append(evEl('summary','','Manage'),evButton(item.archived ? 'Restore' : 'Archive',async()=>{
+            try { await save({action:item.archived ? 'restore' : 'archive',snapshot:item.key}); } catch(err){ fail(err); }
+          }));
+          links.append(manage);
+        }
         row.append(links); if (!same) story(row,item);
         if (item.previous) {
           const prior = book.byKey.get(item.previous);
@@ -182,7 +209,7 @@ export function renderEvolution(container, state) {
         }
         if (count) {
           const notes = evEl('details','es-ev-diff');
-          notes.append(evEl('summary','',`Testing & notes (${count})`));
+          notes.append(evEl('summary','',`Reports & notes (${count})`));
           for (const n of book.notes.filter(n=>n.snapshot===item.key)) notes.append(evNoteCard(book,n,open));
           row.append(notes);
         }
@@ -190,7 +217,7 @@ export function renderEvolution(container, state) {
       }
       block.append(node);
     }
-    wrap.append(block);
+    versions.append(block);
   }
   container.replaceChildren(wrap);
 }
@@ -207,24 +234,35 @@ function evNoteCard(book,n,open) {
   }
   return card;
 }
-function evOpenList(book,item,open) {
-  const issues = openIssues(book,item);
+// A project can contain multiple versions. Keep unrelated issues out of a model's warnings.
+function evVersionIssues(book, item) {
+  return openIssues(book,item).filter(n => item.project ? n.version === item.version : n.snapshot === item.key);
+}
+function evOpenList(issues,open,scope) {
   const box = evEl('div','es-ev-issues');
-  box.append(evEl('strong','',`${issues.length} open issue${issues.length===1?'':'s'}`));
-  for (const note of issues) box.append(evButton(`${note.id} · ${note.issue}  ↗`,()=>open(note.snapshot),'es-ev-jump'));
+  box.append(evEl('strong','',`${issues.length} open issue${issues.length===1?'':'s'} ${scope}`));
+  for (const note of issues) box.append(evButton(`${note.id} · ${note.issue} ↗`,()=>open(note.snapshot),'es-ev-jump'));
   return box;
 }
 export function renderTesting(container,state) {
   const {book,active,save,open,fail,measurements} = state;
   const wrap = evEl('div','es-r2-wrap es-evolution');
   const notes = book.notes.filter(n => !active || sameProject(active,book.byKey.get(n.snapshot)));
-  const head = evHeader('Testing',active ? `${evGroup(active)} · ${evName(active)}` : 'Review activity · select a saved design to target a test.');
-  head.append(evButton('Detailed measurements',measurements)); wrap.append(head);
-  const intro = evEl('div','es-ev-intro');
-  intro.append(evEl('strong','',state.native ? 'Tell chat what happened. No second entry needed.' : 'Offline preview · edits last until reload.'),
-    evHelp((state.native ? 'Name the view and version. Chat can save your report for Review readers. No transcript is scanned. ' : 'Try adding a note or retest below. In Pi Roam, chat can save these reports. ') + 'A design change never closes an issue. Retests are advisory, not part qualification.'));
-  wrap.append(intro);
-  if (active) wrap.append(evOpenList(book,active,open));
+  const head = evHeader('Bench',active ? `${evGroup(active)} · ${active.scene.title} · ${active.key}` : 'Review reports · select a saved design to target a test.');
+  const actions = evActions();
+  actions.append(evButton('Detailed measurements',measurements));
+  if (active) actions.append(evButton(active.scene.motion ? '← Motion' : '← Model',state.design));
+  head.append(actions); wrap.append(head);
+  const issues = active ? evVersionIssues(book,active) : openIssues(book);
+  const scope = !active ? 'in Review' : active.project ? `on ${active.version}` : 'on this snapshot';
+  if (issues.length) wrap.append(evOpenList(issues,open,scope));
+  const elsewhere = openIssues(book,active).filter(n => !issues.includes(n));
+  if (elsewhere.length) {
+    const prior = evEl('details','es-other-issues');
+    prior.append(evEl('summary','',`Other revisions · ${elsewhere.length} unresolved`),evOpenList(elsewhere,open,'on other revisions'));
+    wrap.append(prior);
+  }
+  wrap.append(evHelp(state.native ? 'Report a test in chat or here. Retests are not qualification.' : 'Offline example · edits last until reload.'));
   if (active && save) {
     const details = evEl('details','es-panel es-r2-card'); details.append(evEl('summary','','Add a note or report a retest here'));
     const form = evEl('form','es-ev-quick');
@@ -248,45 +286,82 @@ export function renderTesting(container,state) {
       } catch(err) { fail(err); } finally { send.disabled=false; }
     };
   }
-  for (const note of notes.reverse()) wrap.append(evNoteCard(book,note,open));
-  if (!notes.length) wrap.append(evHelp('No notes yet. A design change is not a physical test.'));
+  const tests = notes.filter(n => n.kind === 'test' && (!active || n.snapshot === active.key));
+  if (!tests.length) wrap.append(evHelp(active ? 'No test reported on this snapshot.' : 'No tests reported.'));
+  for (const note of [...tests].reverse()) wrap.append(evNoteCard(book,note,open));
+  const more = notes.filter(n => !tests.includes(n));
+  if (more.length) {
+    const other = evEl('details','es-r2-card es-panel');
+    other.append(evEl('summary','',`Other reports & notes · ${active?.project || (active ? 'same view' : 'Review')} (${more.length})`));
+    for (const note of more.reverse()) other.append(evNoteCard(book,note,open));
+    wrap.append(other);
+  }
   container.replaceChildren(wrap);
 }
 export function renderProjectKnowledge(container,{book,active,open}) {
-  container.replaceChildren(); if (!active) return;
   const wrap = evEl('div','es-r2-wrap es-evolution');
-  wrap.append(evHeader('Project knowledge',evGroup(active)),evOpenList(book,active,open));
-  const notes = book.notes.filter(n => sameProject(active,book.byKey.get(n.snapshot)));
-  const search = evEl('input','es-ev-search'); search.type='search'; search.placeholder='Search observations, constraints and design changes…'; search.setAttribute('aria-label','Search project');
+  const search = evEl('input','es-ev-search');
+  search.type='search'; search.placeholder='Find a view, part, issue or note…';
+  search.setAttribute('aria-label','Find in Review');
+  const header = evActions();
+  const scope = evSelect('Search scope',[['all','Whole Review'],...(active ? [['project',active.project || 'This view']] : [])],'all',()=>filter());
   const results = evEl('div','es-ev-results');
+  const belongs = i => scope.value === 'all' || sameProject(active,i);
   const filter = () => {
     results.replaceChildren();
-    const q = search.value.toLowerCase();
-    for (const n of [...notes].reverse()) if (JSON.stringify(n).toLowerCase().includes(q)) results.append(evNoteCard(book,n,open));
-    const seen = new Set();
-    for (const item of [...book.items].reverse()) {
-      if (!sameProject(active,item) || !(item.change || item.why)) continue;
-      const line = [item.version,item.change,item.why].filter(Boolean).join(' · ');
-      if (seen.has(line) || !line.toLowerCase().includes(q)) continue;
-      results.append(evButton(line,()=>open(item.key),'es-ev-jump')); seen.add(line);
+    const q = search.value.trim().toLowerCase();
+    if (!q) { results.append(evHelp('Search saved snapshots and feedback. For lessons or exports, open Knowledge below.')); return; }
+    const words = q.split(/\s+/);
+    const matches = text => words.every(w=>text.toLowerCase().includes(w));
+    const targets = new Set();
+    for (const n of [...book.notes].reverse()) {
+      const item = book.byKey.get(n.snapshot);
+      if (!belongs(item) || !matches(JSON.stringify(n)+' '+evName(item))) continue;
+      targets.add(item);
+      results.append(evNoteCard(book,n,open));
     }
-    if (!results.childElementCount) results.append(evHelp('No matching project notes.'));
+    // A later change can cite a report ID. Enter must land on the reported snapshot.
+    const report = book.notes.find(n=>n.id.toLowerCase()===q);
+    const rank = i => {
+      if (i.key === report?.snapshot) return 0;
+      if (i.key.toLowerCase() === q) return 1;
+      const latest = book.latest.get(i.scene.id)===i;
+      if (i.scene.title.split(' ')[0] === q) return latest ? 2 : 3;
+      return latest ? 4 : 5;
+    };
+    for (const item of [...book.items].reverse().sort((a,b)=>rank(a)-rank(b))) {
+      if (!belongs(item)) continue;
+      const {scene} = item;
+      const fields = [evName(item), item.project, item.key, item.change, item.why, scene.question, scene.motion?.label,
+        ...scene.parts.flatMap(p=>[p.id,p.label,p.role])];
+      if (!targets.has(item) && !matches(fields.join(' '))) continue;
+      const label = [evName(item),item.project,item.key,item.archived ? 'Archived' : ''].filter(Boolean).join(' · ');
+      const btn = evButton(label,()=>open(item.key),'es-ev-jump');
+      btn.dataset.match = item.key;
+      results.append(btn);
+      if (item.change || item.why) results.append(evHelp([item.change,item.why].filter(Boolean).join(' · ')));
+    }
+    if (!results.childElementCount) results.append(evHelp('No matching views or notes.'));
   };
-  search.oninput=filter; filter(); wrap.append(search,results); container.append(wrap);
+  search.oninput=filter;
+  search.onkeydown=e=>{ if(e.key==='Enter') results.querySelector('[data-match]')?.click(); };
+  header.append(search,scope);
+  filter(); wrap.append(header,results); container.replaceChildren(wrap);
 }
 
-export function renderCompare(container,{book,active,compare,open,marks}) {
+export function renderCompare(container,{book,active,compare,open,marks,bench}) {
   if (!active) return;
   const choices = book.items.filter(i => i.scene.id === active.scene.id && i.seq < active.seq).reverse();
   const head = book.latest.get(active.scene.id);
   const intro = evEl('div','es-ev-summary');
-  if (active.project || active.previous || head !== active) intro.append(evEl('strong','', `${evGroup(active)} · ${active.key}`));
   if (head !== active) intro.append(evButton('Earlier snapshot · open latest →',()=>open(head.key),'es-ev-jump'));
-  if (head.archived) intro.append(evEl('span','es-ev-flag','Archived · restore in Evolution'));
-  if (active.change) intro.append(evEl('p','es-ev-line',active.change));
-  if (active.why) intro.append(evHelp(`Why: ${active.why}`));
-  const openCount = openIssues(book,active).length;
-  if (openCount) intro.append(evEl('span','es-ev-flag',`${openCount} open · see Testing`));
+  if (head.archived) intro.append(evEl('span','es-ev-flag','Archived · restore in History'));
+  const issues = evVersionIssues(book,active);
+  if (issues.length) {
+    const scope = active.project ? active.version : 'this snapshot';
+    const text = issues.map(n=>`${n.id} · ${n.issue}`).join(' · ');
+    intro.append(evButton(`${scope} · ${text} → Bench`,bench,'es-ev-flag'));
+  }
   if (intro.childElementCount) container.append(intro);
   const older = marks.filter(m => m.markup.space === '3d' && m.markup.scene !== active.key && book.byKey.get(m.markup.scene)?.scene.id === active.scene.id);
   if (older.length) {

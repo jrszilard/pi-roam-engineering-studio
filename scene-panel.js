@@ -10,7 +10,7 @@ export function renderScenePanel(container, opts) {
   const key = opts.item?.key ?? activeScene.id;
   const snapshotScene = opts.item ? {...activeScene,id:key} : activeScene;
   let showing = 'current';
-  let selectedPart = activeScene.parts[0]?.id || null;
+  let selectedPart = null;
   let selectedMarkupId = null;
   let viewer = null;
 
@@ -27,15 +27,16 @@ export function renderScenePanel(container, opts) {
   revTag.textContent = activeScene.revision;
   h2.append(revTag);
   const sub = document.createElement('p');
-  sub.className = 'es-help';
-  sub.textContent = activeScene.question || `Custom 3D assembly (${activeScene.parts.length} parts · ${activeScene.units}). Orbit, play motion, and click Markup to annotate areas in 3D.`;
-  titleBox.append(h2, sub);
+  sub.textContent = activeScene.question || '';
+  sub.hidden = !activeScene.question;
+  sub.className = 'es-model-question';
+  titleBox.append(h2);
 
   const actions = document.createElement('div');
   actions.className = 'es-actions';
   const benchBtn = document.createElement('button');
   benchBtn.type = 'button';
-  benchBtn.textContent = 'Testing';
+  benchBtn.textContent = 'Open Bench';
   benchBtn.onclick = () => opts.onOpenBench?.(activeScene);
   const dlBtn = document.createElement('button');
   dlBtn.type = 'button';
@@ -54,7 +55,36 @@ export function renderScenePanel(container, opts) {
     };
     actions.append(rmBtn);
   }
-  head.append(titleBox, actions);
+  // Keep warnings above the image. Counts describe checks, not a physical verdict.
+  const inspect = document.createElement('details');
+  inspect.className = 'es-model-details es-panel';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Details · checks, drawing objects & source';
+  const story = document.createElement('div');
+  story.className = 'es-model-story';
+  const objects = document.createElement('details');
+  objects.className = 'es-model-objects';
+  const objectLabel = document.createElement('summary');
+  objectLabel.textContent = `Drawing objects (${activeScene.parts.length}) · select or hide`;
+  objects.append(objectLabel);
+  const exceptions = document.createElement('div');
+  exceptions.className = 'es-model-flags';
+  for (const [status, label] of [['fail', 'failed'], ['warn', 'warning']]) {
+    const checks = (activeScene.checks || []).filter(c => c.status === status);
+    if (!checks.length) continue;
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'es-ev-flag';
+    jump.textContent = `${checks.length} ${label}${status === 'warn' && checks.length !== 1 ? 's' : ''} · ${checks[0].label}`;
+    jump.title = checks.map(c => c.label + ': ' + c.value).join(' · ');
+    jump.onclick = () => {
+      inspect.open = true;
+      summary.focus();
+      inspect.scrollIntoView?.({block:'nearest'});
+    };
+    exceptions.append(jump);
+  }
+  head.append(titleBox, exceptions);
   const comparison = document.createElement('div');
   comparison.className = 'es-ev-compare';
   wrap.append(head,comparison);
@@ -68,13 +98,27 @@ export function renderScenePanel(container, opts) {
   const bar = document.createElement('div');
   bar.className = 'es-tools';
   const modeInfo = document.createElement('span');
-  modeInfo.innerHTML = '<b>3D Motion &amp; Markup</b> <span class="es-fade">/</span> <span>Click part to inspect · Play motion below</span>';
+  const modeLabel = activeScene.motion ? 'Illustrated motion' : '3D model';
+  modeInfo.textContent = modeLabel;
   const barBtns = document.createElement('div');
   const markBtn = document.createElement('button');
   markBtn.type = 'button';
   markBtn.dataset.sceneMarkup = '1';
-  markBtn.textContent = 'Markup 3D';
-  barBtns.append(markBtn);
+  const detailBtn = document.createElement('button');
+  detailBtn.type = 'button';
+  detailBtn.textContent = 'Details ↓';
+  detailBtn.setAttribute('aria-expanded', 'false');
+  inspect.ontoggle = () => {
+    detailBtn.textContent = inspect.open ? 'Details ↑' : 'Details ↓';
+    detailBtn.setAttribute('aria-expanded', String(inspect.open));
+  };
+  detailBtn.onclick = () => {
+    inspect.open = !inspect.open;
+    if (!inspect.open) return;
+    summary.focus();
+    inspect.scrollIntoView?.({block:'start'});
+  };
+  barBtns.append(...(opts.reviewTools || []), markBtn, detailBtn);
   bar.append(modeInfo, barBtns);
 
   const hint = document.createElement('div');
@@ -100,7 +144,7 @@ export function renderScenePanel(container, opts) {
 
   left.append(bar, hint, stage, roleLine, calloutsBox);
 
-  // Right: Deterministic checks & Chat workflow card
+  // Snapshot checks & provenance
   const right = document.createElement('section');
   right.className = 'es-panel es-r2-card';
   const rh = document.createElement('h3');
@@ -138,11 +182,6 @@ export function renderScenePanel(container, opts) {
 
   const tip = document.createElement('div');
   tip.className = 'es-scene-tip';
-  const tipTitle = document.createElement('strong');
-  tipTitle.textContent = 'Iterate with Chat';
-  const tipBody = document.createElement('p');
-  tipBody.className = 'es-help';
-  tipBody.textContent = 'Click Markup 3D to pin or box issues directly on this 3D model, then click Send to chat to have your active model propose changes or publish revision r2.';
   const tipBtns = document.createElement('div');
   tipBtns.className = 'es-r2-pills';
   const sendMarksBtn = document.createElement('button');
@@ -159,16 +198,17 @@ export function renderScenePanel(container, opts) {
   copyMarksBtn.type = 'button';
   copyMarksBtn.textContent = 'Copy markups';
   tipBtns.append(sendMarksBtn, copyMarksBtn);
-  tip.append(tipTitle, tipBody, tipBtns);
-  right.append(tip);
+  tip.append(tipBtns);
+  left.append(tip);
 
   const srcMeta = document.createElement('p');
   srcMeta.className = 'es-mono-note';
   srcMeta.textContent = `Snapshot: ${key} · Source: ${activeScene.source?.kind || 'chat'}${activeScene.source?.ref ? ' · ' + activeScene.source.ref : ''} · Visual CAD screen only; physical print approval stays separate.`;
   right.append(srcMeta);
 
-  grid.append(left, right);
-  wrap.append(grid);
+  grid.append(left);
+  inspect.append(summary, story, right, objects, actions);
+  wrap.append(grid, sub, inspect);
   container.append(wrap);
 
   function sceneMarkups() {
@@ -177,26 +217,34 @@ export function renderScenePanel(container, opts) {
   }
 
   function updateRole() {
-    const part = activeScene.parts.find(p => p.id === selectedPart) || activeScene.parts[0];
-    if (!part) { roleLine.textContent = ''; return; }
+    const part = activeScene.parts.find(p => p.id === selectedPart);
+    roleLine.hidden = showing !== 'current' || !part;
+    if (!part) { roleLine.replaceChildren(); return; }
     const motionTxt = part.motion
       ? (part.motion.kind === 'rotate'
         ? ` · Rotates ${part.motion.minDeg}°→${part.motion.maxDeg}°`
         : ` · Slides ${part.motion.min}→${part.motion.max} mm`)
       : ' · Fixed';
     roleLine.textContent = `${part.label}${motionTxt}${part.role ? ' — ' + part.role : ''}`;
+    const clear = document.createElement('button');
+    clear.type = 'button'; clear.textContent = '×'; clear.setAttribute('aria-label','Clear part selection');
+    clear.onclick = () => { selectedPart = selectedMarkupId = null; refresh(); };
+    roleLine.append(clear);
   }
 
   function renderCalloutsList() {
     const items = sceneMarkups();
     markBtn.setAttribute('aria-pressed', String(markupMode));
-    markBtn.textContent = items.length ? `Markup 3D · ${items.length}` : 'Markup 3D';
+    markBtn.textContent = items.length ? `Mark · ${items.length}` : 'Mark';
+    markBtn.title = 'Mark a point or area on this model';
+    calloutsBox.hidden = showing !== 'current' || (!items.length && !markupMode);
+    tip.hidden = showing !== 'current' || !items.length;
     hint.hidden = !markupMode;
     calloutsBox.replaceChildren();
     const cHead = document.createElement('div');
     cHead.className = 'es-callouts-head';
     const st = document.createElement('strong');
-    st.textContent = items.length ? `3D markups on ${activeScene.title} (${items.length})` : '3D Markups';
+    st.textContent = items.length ? `Marks (${items.length})` : '3D Markups';
     cHead.append(st);
     if (markupMode) {
       const done = document.createElement('button');
@@ -209,7 +257,7 @@ export function renderScenePanel(container, opts) {
     if (!items.length) {
       const p = document.createElement('p');
       p.className = 'es-help';
-      p.textContent = 'Turn on Markup 3D above, then click any part to pin an exact 3D point or drag to box an area.';
+      p.textContent = 'Click a face or drag to mark an area.';
       calloutsBox.append(p);
       return;
     }
@@ -258,6 +306,7 @@ export function renderScenePanel(container, opts) {
   function toggleMarkup(next) {
     if (showing !== 'current') return;
     markupMode = next !== undefined ? next : !markupMode;
+    if (markupMode) viewer?.pause();
     viewer?.setMarkupMode(markupMode);
     renderCalloutsList();
   }
@@ -282,6 +331,7 @@ export function renderScenePanel(container, opts) {
   };
 
   viewer = createScene3D(stage, {
+    compactCamera: true,
     onSelectPart(partId) {
       selectedPart = partId;
       updateRole();
@@ -322,17 +372,38 @@ export function renderScenePanel(container, opts) {
     const locked = mode !== 'current';
     if (locked && markupMode) { markupMode = false; renderCalloutsList(); }
     markBtn.disabled = benchBtn.disabled = dlBtn.disabled = locked;
-    calloutsBox.hidden = tip.hidden = roleLine.hidden = locked;
+    calloutsBox.hidden = locked || (!sceneMarkups().length && !markupMode);
+    tip.hidden = locked || !sceneMarkups().length;
+    roleLine.hidden = locked || !selectedPart;
     rh.textContent = locked ? `Checks for ${key} · not the reference` : 'Checks · selected snapshot';
-    modeInfo.textContent = locked ? (mode === 'overlay' ? 'Overlay · read only' : 'Earlier snapshot · read only') : '3D motion & markup';
+    modeInfo.textContent = locked ? (mode === 'overlay' ? 'Overlay · read only' : 'Earlier snapshot · read only') : modeLabel;
+    for (const el of opts.reviewTools || []) el.inert = locked;
     viewer.compare(mode,prior,delta);
   }
   function syncHistory(book,item) {
     if (!item) return;
     comparison.replaceChildren();
+    story.replaceChildren();
+    const notes = book.notes.filter(n => n.snapshot === item.key);
+    if (notes.length) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `${notes.length} note${notes.length===1?'':'s'} on this snapshot → Bench`;
+      button.onclick = () => opts.onOpenBench?.();
+      story.append(button);
+    }
+    for (const text of [item.change, item.why && `Why: ${item.why}`]) {
+      if (!text) continue;
+      const p = document.createElement('p');
+      p.textContent = text;
+      story.append(p);
+    }
     show('current');
-    renderCompare(comparison,{book,active:item,open:opts.onOpen,compare:show,marks:opts.getMarkups?.() || []});
+    renderCompare(comparison,{book,active:item,open:opts.onOpen,compare:show,bench:opts.onOpenBench,marks:opts.getMarkups?.() || []});
   }
+  // The viewer owns these controls. Relocate rather than copying them, so hide/select
+  // still update the original model and a render segment never counts as a plate part.
+  objects.append(stage.querySelector('[data-3d=parts]'));
   refresh();
   viewer.restorePose(opts.pose);
   syncHistory(opts.book,opts.item);

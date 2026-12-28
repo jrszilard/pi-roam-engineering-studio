@@ -62,31 +62,38 @@ function choices(key, label, values) {
 }
 
 function layout(native) {
-  return `<div class="es-shell">
+  return `<div class="es-shell${native ? ' es-connected' : ''}">
     <header class="es-top"><div class="es-width">
       <div class="es-brand"><span>${glyph('layers')}</span>Engineering Studio</div>
-      <nav aria-label="Studio workflow"><button data-do="review" aria-current="page">${glyph('cube')}Design</button>
-        <button data-do="evolution">${glyph('layers')}Evolution</button>
-        ${native?`<button data-do="handoffs">${glyph('plate')}Handoffs</button>`:''}
-        <button data-do="bench">${glyph('bench')}Testing <span data-el="benchCount">0</span></button>
-        <button data-do="memory">${glyph('memory')}Knowledge</button></nav>
+      <nav aria-label="Studio workflow">
+        <button data-do="review" aria-current="page">Design</button>
+        <button data-do="assembly" title="Version tree and whole assembly">Assembly</button>
+        <button data-do="bench">Bench</button>
+        ${native?`<button data-do="handoffs">Handoffs</button>`:''}
+        <button data-do="evolution">History</button>
+      </nav>
+      <button class="es-find" data-do="memory" title="Find views, issues and knowledge (/)">${glyph('memory')}Find</button>
       <div class="es-status"><i></i>${native ? 'Pi Roam' : 'Offline · example'}</div>
     </div></header>
     <div class="es-width es-sheet">
       <div class="es-product-bar" data-el="productBar" role="group" aria-label="Active models and reference studies">
-        <button type="button" class="es-product-new" data-do="newModel">+ New from chat</button>
-        <button type="button" class="es-product-stl" data-do="openStl">${glyph('upload')}Import STL</button>
-        <button type="button" data-do="agents">${glyph('controls')}Checks</button>
-        <button type="button" data-do="questions">${glyph('pin')}Pinned questions <span data-el="count">0</span></button>
-        <details class="es-ref-menu" data-el="refMenu">
-          <summary>Reference studies</summary>
-          <div class="es-ref-list">
-            <button type="button" data-product="caddy" aria-pressed="true">Sliding caddy <span>c1</span></button>
-            <button type="button" data-product="guide" aria-pressed="false">Cord guide <span>g1</span></button>
-            <button type="button" data-product="compartments" aria-pressed="false">One drawer vs two <span>18 cases</span></button>
+        <div class="es-product-custom" data-el="customScenes"></div>
+        <details class="es-toolbox" data-el="toolbox">
+          <summary>Tools</summary><div class="es-tool-list">
+            <button type="button" class="es-product-new" data-do="newModel">+ New from chat</button>
+            <button type="button" class="es-product-stl" data-do="openStl">${glyph('upload')}Import STL</button>
+            <button type="button" data-do="agents">${glyph('controls')}Checks</button>
+            <button type="button" data-do="questions">${glyph('pin')}Pinned questions <span data-el="count" hidden></span></button>
+            <details class="es-ref-menu" data-el="refMenu">
+              <summary>Reference studies</summary>
+              <div class="es-ref-list">
+                <button type="button" data-product="caddy" aria-pressed="true">Sliding caddy <span>c1</span></button>
+                <button type="button" data-product="guide" aria-pressed="false">Cord guide <span>g1</span></button>
+                <button type="button" data-product="compartments" aria-pressed="false">One drawer vs two <span>18 cases</span></button>
+              </div>
+            </details>
           </div>
         </details>
-        <div class="es-product-custom" data-el="customScenes"></div>
       </div>
       <div data-el="visualDesign" hidden></div>
       <div data-el="visualHistory" hidden></div>
@@ -109,7 +116,10 @@ function layout(native) {
       <div data-el="handoffView" hidden></div>
       <div data-el="projectKnowledge" hidden></div>
       <div data-el="benchView" hidden></div>
-      <div data-el="memoryView" hidden></div>
+      <details class="es-resources es-panel" data-el="resources" hidden>
+        <summary>Engineering knowledge &amp; exports</summary>
+        <div data-el="memoryView"></div>
+      </details>
       <div data-el="agentsView" hidden></div>
       <div data-el="caddySheet">
       <div class="es-heading"><div><h1>Sliding caddy <small>Rev ${packet.engineering.caddy.revision}</small></h1>
@@ -230,15 +240,15 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     const raw = benchRow(input);
     if (benchRows.length >= MAX_BENCH) throw Error(`This preview holds ${MAX_BENCH} bench drafts.`);
     if (!benchRows.some(r => inspectBench(r).entry.id === input.id)) benchRows.push(raw);
-    el.benchCount.textContent = String(benchRows.length + book.notes.length);
   };
   let removeBench = native ? null : async id => {
     benchRows = benchRows.filter(r => { try { return inspectBench(r).entry.id !== id; } catch { return false; } });
-    el.benchCount.textContent = String(benchRows.length + book.notes.length);
   };
   let activeScreen = 'review';
   let awaitingDesign = true;
   let activeProduct = 'caddy', activeSceneId = null, viewMode = '2d', caddy3d = null;
+  // Per-mounted-Review poses are UI state, never new revisions or shared records.
+  const poses = new Map();
   const openSnapshot = key => switchProduct('scene',key);
   const visuals = visualBrowser({root:el.visualView,design:el.visualDesign,history:el.visualHistory,go:setNav,open:openSnapshot,fail:e=>fail(e),pose:()=>scenePanelApi?.pose?.()});
   const assemblies = assemblyBrowser({root:el.assemblyView,design:el.designAssembly,history:el.assemblyLinks,go:setNav,open:openSnapshot});
@@ -251,15 +261,15 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   function syncDesignLinks() {
     visuals.sync(iterationState(),activeScreen);
     const items = book.items.filter(exampleMatches);
-    assemblies.sync({items}, items.find(item => item.key === activeSceneId), activeScreen);
+    assemblies.sync({...book, items}, items.find(item => item.key === activeSceneId), activeScreen);
   }
   function iterationState() {
     return { book, native, active: currentView(), focus:activeSceneId, local:runtimeScenes, open:openSnapshot,
-      questions:list, measurements:()=>setNav('measurements'), fail, download,
+      questions:list, design:()=>setNav('review'), measurements:()=>setNav('measurements'), fail, download,
       save: logIteration && !historyError ? async input => {
         if (!active || !logIteration || historyError) throw Error('Reopen the review to check access.');
         const result = await logIteration(input);
-        if(input.action!=='visual')notify(input.action === 'feedback' ? `${result} · Note saved to Testing` : 'View history updated.');
+        if(input.action!=='visual')notify(input.action === 'feedback' ? `${result} · Note saved to History` : 'View history updated.');
         return result;
       } : null };
   }
@@ -273,7 +283,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   function renderProductBar() {
     syncDesignLinks();
     renderViewPicker(el.customScenes,iterationState());
-    el.benchCount.textContent = String(benchRows.length + book.notes.length);
     el.studyFooter.hidden = activeScreen !== 'review' || activeProduct !== 'caddy';
     for (const btn of root.querySelectorAll('[data-product]')) {
       btn.setAttribute('aria-pressed', String(btn.dataset.product === activeProduct));
@@ -296,10 +305,30 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     library ??= handoffPanel(el.handoffView, plates);
     library.show();
   }
+  // Find searches this Review only. Do not read wider sources until explicitly opened.
+  function openResources() {
+    if (!active || activeScreen !== 'memory' || !el.resources.open) return;
+    renderMemoryPanel(el.memoryView, {
+      getExportData: () => ({
+        title: 'Engineering Studio · Sliding caddy',
+        pins: rows.map((r, i) => { try { return { number: i + 1, ...inspectPin(packet, r) }; } catch { return null; } }).filter(Boolean),
+        markups: parsedMarkups(),
+        bench: benchRows.map(r => { try { return inspectBench(r); } catch { return null; } }).filter(Boolean),
+        notes: notes.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean),
+      }),
+      onOpenChecks: () => run('agents').catch(fail),
+      onDownload: download,
+      onNotify: notify,
+      onFail: fail,
+    });
+  }
+  el.resources.ontoggle = openResources;
   function setNav(screen) {
+    if (screen !== activeScreen || screen === 'memory') root.scrollTop = 0;
     activeScreen = screen;
-    const tab = screen === 'visual' ? 'review' : screen === 'assembly' ? 'evolution' : screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
-    for (const k of ['review', 'evolution', 'handoffs', 'bench', 'memory']) {
+    el.toolbox.open = false;
+    const tab = screen === 'visual' ? 'review' : screen === 'measurements' ? 'bench' : screen === 'agents' ? 'review' : screen;
+    for (const k of ['review', 'assembly', 'bench', 'handoffs', 'evolution', 'memory']) {
       const btn = action(k);
       if (btn) btn.toggleAttribute('aria-current', k === tab);
       if (btn && k === tab) btn.setAttribute('aria-current', 'page');
@@ -319,7 +348,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     el.projectKnowledge.hidden = screen !== 'memory';
     el.studyFooter.hidden = !onReview || activeProduct !== 'caddy';
     el.benchView.hidden = screen !== 'measurements';
-    el.memoryView.hidden = screen !== 'memory';
+    el.resources.hidden = screen !== 'memory';
+    if (el.resources.hidden) el.resources.open = false;
     el.agentsView.hidden = screen !== 'agents';
     if (!onReview) { caddy3d?.pause(); scenePanelApi?.pause?.(); }
     else { scenePanelApi?.resize?.(); caddy3d?.resize?.(); }
@@ -335,19 +365,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
         onFail: fail,
       });
     } else if (screen === 'memory') {
-      renderMemoryPanel(el.memoryView, {
-        getExportData: () => ({
-          title: 'Engineering Studio · Sliding caddy',
-          pins: rows.map((r, i) => { try { return { number: i + 1, ...inspectPin(packet, r) }; } catch { return null; } }).filter(Boolean),
-          markups: parsedMarkups(),
-          bench: benchRows.map(r => { try { return inspectBench(r); } catch { return null; } }).filter(Boolean),
-          notes: notes.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean),
-        }),
-        onOpenChecks: () => run('agents').catch(fail),
-        onDownload: download,
-        onNotify: notify,
-        onFail: fail,
-      });
+      el.projectKnowledge.querySelector('input')?.focus({preventScroll:true});
     } else if (screen === 'agents') {
       const scene = activeProduct === 'caddy' ? caddyToScene(packet, view, facts())
         : activeProduct === 'scene' ? currentView()?.scene || runtimeScenes.get(activeSceneId) : null;
@@ -365,7 +383,12 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   }
   function switchProduct(next, customId = null, keepScreen = false) {
     if (!active) return;
-    const pose = activeProduct === 'scene' && next === 'scene' && currentView() && currentView().scene.id === book.byKey.get(customId)?.scene.id ? scenePanelApi?.pose?.() : null;
+    const leaving = scenePanelApi?.pose?.();
+    if (leaving && activeSceneId && (currentView() || runtimeScenes.has(activeSceneId))) poses.set(activeSceneId, leaving);
+    const related = currentView() && currentView().scene.id === book.byKey.get(customId)?.scene.id;
+    const pose = related ? leaving : poses.get(customId);
+    root.scrollTop = 0;
+    el.toolbox.open = false;
     awaitingDesign = false;
     explorerApi?.destroy?.();
     explorerApi = null;
@@ -397,6 +420,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       if (!sc) { switchProduct('caddy'); return; }
       scenePanelApi = renderScenePanel(el.sceneView, {
         scene: sc, item, book, pose, onOpen: openSnapshot,
+        reviewTools: [el.visualDesign, el.designAssembly],
         getMarkups: parsedMarkups,
         onCreateMarkup(spec) {
           if (!addMarkup) { fail(Error('Only contributors can add 3D callouts.')); return; }
@@ -414,6 +438,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
         onDropStl: files => loadStlFiles(files),
         onRemoveScene: !item ? async id => {
           runtimeScenes.delete(id);
+          poses.delete(id);
           if (activeProduct === 'scene' && activeSceneId === id) switchProduct('caddy');
           else renderProductBar();
         } : null,
@@ -876,6 +901,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   async function run(key) {
     if (key==='reset') view=initial();
     else if (key==='review') return setNav('review');
+    else if (key==='assembly') return assemblies?.browse();
     else if (key==='evolution') { setNav('evolution'); return; }
     else if (key==='handoffs') { setNav('handoffs'); return; }
     else if (key==='bench') { setNav('bench'); return; }
@@ -938,8 +964,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
         <ol class="es-guide-steps">
           <li><strong>Create from chat:</strong> Ask your chat model to design a part or mechanism and publish it directly into this Review with <code>publish-scene</code>.</li>
           <li><strong>Inspect in 3D + Motion:</strong> Drag to orbit, click <em>Play motion</em> to watch parts move together, or click <em>Explode</em> to inspect internal clearances.</li>
-          <li><strong>Mark up areas in 3D:</strong> Click <em>Markup 3D</em>, click any face or drag a box over a problem area, and type what to change.</li>
-          <li><strong>Iterate &amp; bench test:</strong> Tell chat <em>"Read my 3D markups and publish r2"</em>, then log real print measurements in <em>Testing</em>.</li>
+          <li><strong>Mark up areas in 3D:</strong> Click <em>Mark</em>, click any face or drag a box over a problem area, and type what to change.</li>
+          <li><strong>Iterate &amp; bench test:</strong> Tell chat <em>"Read my 3D markups and publish r2"</em>, then log real print measurements in <em>Bench</em>.</li>
         </ol>
         <label>Starter prompt to paste into chat<textarea rows="5" readonly></textarea></label>
         <div class="es-actions">
@@ -964,7 +990,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       if (!active) return;
       modal.close();
       if (book.byKey.has(id)) openSnapshot(id);
-      notify('Open Version tree & assembly in Design or Evolution.');
+      notify('Open Version tree & assembly in Design or History.');
       return;
     }
     else if (key==='loadDemoScene') {
@@ -1151,7 +1177,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       try {
         await save(raw);
         if (!active) return;
-        el.count.textContent = rows.length;
+        el.count.hidden = !rows.length; el.count.textContent = rows.length;
         if (button.isConnected) modal.close();
         notify('Question pinned · Open Questions to restore it.');
       } finally {
@@ -1166,6 +1192,16 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   const fail = error => { if (modal.open) el.error.textContent = error.message; else notify(error.message); };
   const events = new AbortController();
   const options = {signal:events.signal};
+  root.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || shell.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && el.toolbox.open) {
+      el.toolbox.open = false;
+      el.toolbox.querySelector('summary').focus();
+    } else if (event.key === '/' && !event.target.closest('input,textarea,select,[contenteditable]')) {
+      event.preventDefault();
+      setNav('memory');
+    }
+  },options);
   modal.addEventListener('close', () => { if (!modal.open && deferredAsk) notify(''); }, options);
   root.addEventListener('click',event=>{
     const calloutSvg = event.target.closest('[data-markup-id]');
@@ -1177,7 +1213,10 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     const button = event.target.closest('button');
     if (button?.disabled) return;
     const data = button?.dataset ?? {};
-    if (data.do) { run(data.do).catch(fail); return; }
+    if (el.toolbox.open && (!el.toolbox.contains(event.target) || data.do)) el.toolbox.open = false;
+    if (data.do) {
+      run(data.do).catch(fail); return;
+    }
     if (data.product) { switchProduct(data.product); return; }
     if (data.customScene) { switchProduct('scene', data.customScene); return; }
     if (data.markupFocus) {
@@ -1442,7 +1481,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       benchRows = [...saved];
       addBench = onAdd;
       removeBench = onRemove;
-      el.benchCount.textContent = String(benchRows.length + book.notes.length);
       if (activeScreen === 'measurements' && benchPanelApi) benchPanelApi.refresh();
     },
     syncHandoffs(read, askPoint, slot) {
@@ -1486,7 +1524,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       if (changed && refreshJobs && modal.open) newPins = questions.slice(rows.length).map(workerPin);
       rows = [...questions]; save = handler; ask = send;
       if (action('ask')) action('ask').disabled = !ask || pending || (sessionModel?.real && sessionModel.ready && !sessionModel.selected);
-      el.count.textContent = rows.length;
+      el.count.hidden = !rows.length; el.count.textContent = rows.length;
       if (action('save')) action('save').disabled = !save || pending;
       if (changed && modal.open && el.detail.querySelector('.es-pins button')) list();
     },

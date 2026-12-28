@@ -173,16 +173,9 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
       pending = queue.filter((r) => r.candidate),
       local = pending.filter((r) => r.candidate === item?.key);
     design.hidden = screen !== 'review' || !isLatest(item);
-    history.hidden = screen !== 'evolution';
+    history.hidden = screen !== 'evolution' || !book.visuals.length;
     if (!design.hidden) {
-      const strip = row(
-        openReview(item),
-        hint(
-          local.length
-            ? 'Revisit the last visual concern on this revision.'
-            : 'First look · Finish · Assembly',
-        ),
-      );
+      const strip = row(openReview(item));
       strip.classList.add('vr-strip');
       for (const r of local) strip.append(reopen(r));
       const waiting = queue.filter((r) => r.snapshot === item.key);
@@ -198,10 +191,6 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
       );
     if (isLatest(item)) header.append(openReview(item));
     sheet.append(header);
-    if (!book.visuals.length)
-      sheet.append(
-        hint('Open a saved design to review it. A new revision will bring back its open visual questions.'),
-      );
     for (const task of pending) {
       const target = book.byKey.get(task.candidate),
         v = book.visuals.find((n) => n.id === task.id);
@@ -547,7 +536,7 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
           : 'Preview only. These answers stay in this page until it reloads. This is not a physical test.',
       ),
     );
-    const submit = primary('save', busy ? 'Saving…' : 'Save to Evolution', save);
+    const submit = primary('save', busy ? 'Saving…' : 'Save to History', save);
     submit.disabled = !ctx.save || busy;
     parent.append(submit);
   }
@@ -570,14 +559,14 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
       const v = ctx.book.visuals.find((n) => n.id === saved);
       sheet.append(
         callout(
-          `${saved} · Saved to Evolution`,
+          `${saved} · Saved to History`,
           v && visualOpen(v)
             ? 'The next revision of this view will offer a comparison.'
             : 'This is a visual impression, not a physical result.',
         ),
       );
       if (v) sheet.append(recordCard(v));
-      const actions = row(btn('history', 'Open Evolution', () => go('evolution')));
+      const actions = row(btn('history', 'Open History', () => go('evolution')));
       if (share) actions.append(discuss(saved));
       sheet.append(
         actions,
@@ -585,7 +574,7 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
           share
             ? 'Discuss sends only the saved review and reference to the active chat, not images.'
             : ctx.native
-              ? 'Open Evolution to see previous reviews.'
+              ? 'Open History to see previous reviews.'
               : 'Preview only. No message was sent.',
         ),
       );
@@ -595,9 +584,9 @@ export function visualBrowser({ root, design, history, go, open, fail, pose }) {
       sheet.append(
         callout(
           'The review changed',
-          'Return to Evolution and open the current revision. Nothing else was saved.',
+          'Return to History and open the current revision. Nothing else was saved.',
         ),
-        btn('history', 'Open Evolution', () => go('evolution')),
+        btn('history', 'Open History', () => go('evolution')),
       );
       return;
     }

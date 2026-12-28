@@ -1,6 +1,6 @@
 # A first moving assembly
 
-Import [slider.scene.json](../examples/slider.scene.json) from **+ New from chat → Import scene JSON**. Drag to orbit, scroll to zoom, and use **Explode** to separate parts. Play the motion or drag the motion slider. With **Markup 3D** on, click a surface or drag a region. A saved callout records the part, motion phase, camera and coordinates, so it can follow a moving component.
+Import [slider.scene.json](../examples/slider.scene.json) from **Tools → + New from chat → Import scene JSON**. Drag to orbit, scroll to zoom, and use **Explode** to separate parts. Play the motion or drag the motion slider. With **Mark** on, click a surface or drag a region. A saved callout records the part, motion phase, camera and coordinates, so it can follow a moving component.
 
 ## Authoring a scene
 
@@ -35,16 +35,16 @@ For all fields and limits, see `makeScene` and `sceneRow` in [scene.js](../scene
 
 One design version may have several **views**, such as slide and release. Each view has a stable scene ID. Each update creates a **snapshot**; the scene's `revision` is a label, not its identity.
 
-- **Design** remembers the view. Compare earlier snapshots of that view with **Previous** or **Overlay** without moving the camera. The reference is read-only. Choose **Current** to annotate the selected snapshot. Open an earlier snapshot in Evolution to mark it directly. Check labels refer to the selected model, not the reference.
-- **Evolution** reopens snapshots and shows changes, reasons and reports. **Organize views** labels older scenes explicitly. Archive hides a view without erasing it. Pinned comparisons remain available.
-- **Testing** takes reports through the agent or an optional form. Say which version and view you tested. The agent should ask if unclear. No transcript scan; the agent calls a write tool. Reports and quoted words are visible to readers. Only an explicit retest changes issue status, never physical qualification. **Detailed measurements** retains separate bench drafts.
-- **Knowledge** searches the selected project’s reports, constraints and changes separately from general lessons. Ungrouped views do not share issues.
+- **Design** remembers the view. Compare earlier snapshots of that view with **Previous** or **Overlay** without moving the camera. The reference is read-only. Choose **Current** to annotate the selected snapshot. Open an earlier snapshot in History to mark it directly. Check labels refer to the selected model, not the reference.
+- **History** reopens snapshots and shows changes, reasons and reports. **Organize views** labels older scenes explicitly. Archive hides a view without erasing it. Pinned comparisons remain available.
+- **Bench** takes reports through the agent or an optional form. Say which version and view you tested. The agent should ask if unclear. No transcript scan; the agent calls a write tool. Reports and quoted words are visible to readers. Only an explicit retest changes issue status, never physical qualification. **Detailed measurements** retains separate bench drafts.
+- **Find** searches the selected project’s reports, constraints and changes separately from general lessons. Ungrouped views do not share issues.
 
 ### Visual review and follow-up
 
 - Select a current saved scene in Design. **First look** captures the part you would reach for and what you expect. **Finish** compares a temporary color on one part at a time. **Assembly** lets you inspect the pieces together and separated; an explosion is not an insertion path. You can skip tasks that do not apply.
 - In **Findings**, record the direction to keep or one change to try. Only saving writes a visual event. Review readers and agents can see it. **Discuss in Pi** is a separate action. An offline preview holds the answers only until reload.
-- Before a revision, read `list-evolution`. When present, `visualReviews` holds the original answers and `visualQueue` lists open prompts. Publish a successor of the same scene with the exact previous key. Design and Evolution offer a comparison with the earlier snapshot. An unrelated view, new version label or camera change is not a successor.
+- Before a revision, read `list-evolution`. When present, `visualReviews` holds the original answers and `visualQueue` lists open prompts. Publish a successor of the same scene with the exact previous key. Design and History offer a comparison with the earlier snapshot. An unrelated view, new version label or camera change is not a successor.
 - Recheck the same task at a matched angle and normalized travel. **Looks improved** ends the visual thread. If it still needs work or the result is uncertain, name the next experiment. Neither action closes a physical issue or certifies fit, safety or usability.
 - The agent tool `render-visual` takes `review` and `snapshot`, plus optional `reference` (an earlier key of that view), `camera` (`iso`, `front`, `end`, `top`), `phase` (0–100) and `explode`. In Code Mode, use `image(result.image)` to inspect its PNG. Comparisons put the earlier snapshot on the left. This drawing uses the shared shapes at a common scale, not the live viewport or a photograph. Transparent geometry is drawn opaque.
 

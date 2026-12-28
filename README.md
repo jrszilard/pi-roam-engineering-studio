@@ -1,14 +1,18 @@
 # Engineering Studio
 
+**Design** puts motion and marking first. Select a part to inspect it. **Details** contains checks, drawing objects and source; **Tools** contains imports, pinned questions, checks and references. Use **Assembly** for linked builds, **Bench** for reports, **Handoffs** for read-only plates and **History** for versions, issues and notes. A plate is not a build.
+
+**Find** (or `/` with focus inside Studio) searches this Review. Search for a part, snapshot or issue ID and press Enter to open the first matching view. Open **Engineering knowledge & exports** separately for lessons and review exports. Camera and motion are kept while navigating within the open pane, not written to shared history.
+
 Inspect a mechanism beside your Pi Roam conversation. Move a slider, pin the face that rubs, and ask the chat agent to revise the assembly. Or use the 3D viewer, comparisons and bench notes without a model.
 
-**Try it first:** open **+ New from chat → Try sample moving latch**, play the motion, then turn on **Markup 3D**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Download JSON** to take the assembly with you.
+**Try it first:** open **Tools → + New from chat → Try sample moving latch**, play the motion, then turn on **Mark**. Click a face or drag a box and add a note. The callout follows the moving part. Use **Details → Download JSON** to take the assembly with you.
 
-**Visual review on `main`:** open a current saved scene in **Design → Visual review**. Pick a first action before revealing labels, compare alternative finishes on a part, and inspect how the pieces go together. **Findings → Try a change → Save to Evolution** records one next experiment. When a new revision of that same view appears, **Compare** lets you revisit the suggestion without losing the camera angle. A visual improvement never closes a physical test issue.
+**Visual review on `main`:** open a current saved scene in **Design → Visual review**. Pick a first action before revealing labels, compare alternative finishes on a part, and inspect how the pieces go together. **Findings → Try a change → Save to History** records one next experiment. When a new revision of that same view appears, **Compare** lets you revisit the suggestion without losing the camera angle. A visual improvement never closes a physical test issue.
 
 To try the loop without saving a real Review, use `npm run preview -- --iteration` and open `dist/iteration-preview.html`. The synthetic slide fixture includes an open visual question about its stop. Select **Compare VR1** to judge the revision, or **Visual review** to start a fresh round.
 
-**Version tree & assembly on `main`:** use **+ New from chat → Add exploded assembly example** to save the synthetic inspection station to your Review. In **Design** or **Evolution**, open **Version tree & assembly**. To explore without saving anything, run `npm run preview -- --assembly` after installing development dependencies and open `dist/assembly-preview.html`.
+**Version tree & assembly on `main`:** use **Tools → + New from chat → Add exploded assembly example** to save the synthetic inspection station to your Review. Open **Assembly** or use **Version tree & assembly** from Design or History. To explore without saving anything, run `npm run preview -- --assembly` after installing development dependencies and open `dist/assembly-preview.html`.
 
 - **Whole assembly:** drag the station or its separate guide study to rotate. Use **Assemble / Explode** to separate the parts, and **Left / Centre / Right** to change the working position. The dashed line shows a matching function, not a mounting point.
 - **Component:** pick the slide, compare V1 with V2, or click either of the two guides. **By version** colours the pieces by origin. **Set focus** pins a part or group for you on this device in this Review; the **Working on** button returns there. The offline demo forgets your pin when closed.
@@ -57,11 +61,11 @@ Pause edits and back up the Pi data and plugin before updating. Keep one install
 
 | Task | Where to start |
 | --- | --- |
-| Inspect a mesh | **Import STL** or drop up to eight STL files on a 3D view. Meshes are temporary; keep the originals. |
-| Review a moving assembly | **+ New from chat → Import scene JSON**. Try [the example](examples/slider.scene.json) or follow [the scene guide](docs/scenes.md). |
+| Inspect a mesh | **Tools → Import STL** or drop up to eight STL files on a 3D view. Meshes are temporary; keep the originals. |
+| Review a moving assembly | **Tools → + New from chat → Import scene JSON**. Try [the example](examples/slider.scene.json) or follow [the scene guide](docs/scenes.md). |
 | Ask a model to iterate | Select a provider in Pi Roam. Ask it to read your markups and publish a new `workshop-scene/1` revision. Reusing the view ID with its previous key preserves both snapshots. |
-| Compare alternatives | Open **Reference studies** for caddy stability, guide clearances and drawer layouts. Pin two caddy questions, then compare them in **Evolution → Compare pinned questions**. The numbered [examples](examples/) are read-only comparisons. |
-| Record results | **Testing** shows reports and detailed measurements. **Knowledge** searches the selected project and the embedded lessons. **Checks** shows supplied results, not an independent validation. |
+| Compare alternatives | Open **Tools → Reference studies** for caddy stability, guide clearances and drawer layouts. Pin two caddy questions, then compare them in **History → Compare pinned questions**. The numbered [examples](examples/) are read-only comparisons. |
+| Record results | **Bench** shows reports and detailed measurements. **Find** searches the Review; expand **Engineering knowledge & exports** for lessons. **Tools → Checks** shows supplied results, not an independent validation. |
 
 The examples are synthetic. A motion view or a “pass” label is **not** a collision test, a verified fit or permission to manufacture.
 

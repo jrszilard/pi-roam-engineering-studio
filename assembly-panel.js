@@ -1,3 +1,4 @@
+import { openIssues } from './evolution.js';
 import { assemblyKey, inspectAssembly } from './assembly-data.js';
 import { assemblyProjection } from './assembly-projection.js';
 
@@ -511,6 +512,7 @@ export function assemblyBrowser({ root, design, history, go, open }) {
     items = [],
     mounted = null,
     current = null,
+    last = null,
     generation = 0;
   function close() {
     generation++;
@@ -541,14 +543,22 @@ export function assemblyBrowser({ root, design, history, go, open }) {
     actions.className = 'es-assembly-link';
     const back = document.createElement('button'),
       view = document.createElement('button');
-    back.textContent = '← Evolution';
+    back.textContent = '← History';
     back.onclick = () => go('evolution');
     view.textContent = 'Open Design view';
     view.onclick = () => open(item.key);
+    const warnings = document.createElement('div');
+    warnings.className = 'es-source-issues';
     const body = document.createElement('div');
     body.textContent = 'Loading the linked assembly…';
     actions.append(back, view);
-    root.append(actions, body);
+    if (items.length > 1) {
+      const choose = document.createElement('button');
+      choose.textContent = 'All assemblies';
+      choose.onclick = () => { close(); index(); };
+      actions.append(choose);
+    }
+    root.append(actions, warnings, body);
     go('assembly');
     try {
       const raw = await reader(item.key, key);
@@ -556,6 +566,7 @@ export function assemblyBrowser({ root, design, history, go, open }) {
       const data = JSON.parse(raw);
       if (item.version !== 'v' + data.default?.version) throw Error('Unbound version');
       const model = inspectAssembly(data, item.project);
+      last = item;
       let focus = null;
       try {
         const choice = JSON.parse(slot?.read() || 'null');
@@ -606,12 +617,45 @@ export function assemblyBrowser({ root, design, history, go, open }) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Version tree & assembly';
+      if (container === design && views.length === 1) {
+        heading.hidden = true;
+        button.title = title.textContent + ' · ' + meta.textContent;
+      }
       button.onclick = () => show(item);
       row.append(heading, button);
       container.append(row);
     }
   }
+  function index() {
+    root.replaceChildren();
+    const title = document.createElement('h2');
+    title.textContent = 'Assembly';
+    const list = document.createElement('div');
+    root.append(title, list);
+    links(list, items);
+    if (list.hidden) {
+      const hint = document.createElement('p');
+      hint.className = 'es-help';
+      hint.textContent = !reader ? 'Assembly inspection is unavailable here.' :
+        'No linked assembly. A model or a print plate alone does not identify an installed build.';
+      root.append(hint);
+    }
+  }
   return {
+    browse() {
+      // Never infer an assembly from a similar title, plate, or publication order.
+      if (current) return;
+      if (last && match(last)) return show(last);
+      if (!last && reader && items.length > 1) {
+        try {
+          const pinned = JSON.parse(slot?.read() || 'null');
+          const exact = items.find(i => i.key === pinned?.snapshot && assemblyKey(i) === pinned.key);
+          if (exact) return show(exact);
+        } catch { /* No usable focus. Offer the eligible attachments. */ }
+      }
+      if (!last && reader && items.length === 1) return show(items[0]);
+      go('assembly');
+    },
     sync(book, selected, screen) {
       items = book.items.filter((i) => assemblyKey(i));
       if (current && !match(current)) {
@@ -622,6 +666,20 @@ export function assemblyBrowser({ root, design, history, go, open }) {
         }
       }
       if (screen !== 'assembly' && current) close();
+      if (screen === 'assembly' && !current) index();
+      if (current) {
+        // These reports concern the linked design version, not every build in the tree.
+        const warnings = root.querySelector('.es-source-issues');
+        const issues = openIssues(book,current).filter(n => n.version === current.version);
+        warnings.replaceChildren();
+        for (const n of issues) {
+          const link = document.createElement('button');
+          link.className = 'es-ev-flag';
+          link.textContent = `${current.version} · ${n.id} · ${n.issue} ↗`;
+          link.onclick = () => open(n.snapshot);
+          warnings.append(link);
+        }
+      }
       links(history, screen === 'evolution' ? items : []);
       links(
         design,
@@ -636,12 +694,12 @@ export function assemblyBrowser({ root, design, history, go, open }) {
       const changed = !!reader !== !!load || slot !== choice;
       reader = load;
       slot = choice;
-      if (changed && !load) close();
+      if (changed) { last = null; close(); }
       return changed;
     },
     destroy() {
       close();
-      reader = null;
+      reader = last = null;
       items = [];
       design.replaceChildren();
       history.replaceChildren();

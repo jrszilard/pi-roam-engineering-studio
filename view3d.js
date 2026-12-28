@@ -165,10 +165,13 @@ export function createScene3D(container, callbacks = {}) {
   container.innerHTML = `<div class="es-3d-wrap">
     <canvas class="es-3d-canvas" title="Left-drag: orbit · Right, Middle, or Ctrl+drag: pan · Scroll: zoom" aria-label="Interactive 3D assembly. Left-drag to orbit; right-drag, middle-drag, or Ctrl-drag to pan; scroll to zoom; turn on Markup to click or drag-box areas."></canvas>
     <div class="es-3d-cam" role="group" aria-label="3D camera views">
-      <button type="button" data-cam="iso" aria-pressed="true">Iso</button>
+      ${callbacks.compactCamera ? `<select class="es-camera-select" aria-label="Camera">
+        <option value="iso">Iso</option><option value="side">Side</option><option value="top">Top</option>
+        <option value="front">Front</option><option value="" disabled>Orbit</option>
+      </select>` : `<button type="button" data-cam="iso" aria-pressed="true">Iso</button>
       <button type="button" data-cam="side">Side</button>
       <button type="button" data-cam="top">Top</button>
-      <button type="button" data-cam="front">Front</button>
+      <button type="button" data-cam="front">Front</button>`}
       <button type="button" data-cam="center" title="Re-center pan and reset zoom">Center</button>
       <button type="button" data-cam="in" aria-label="Zoom in" title="Zoom in">+</button>
       <button type="button" data-cam="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -621,6 +624,21 @@ export function createScene3D(container, callbacks = {}) {
     updateMotionUI();
   }
 
+  const cameraSelect = container.querySelector('.es-camera-select');
+  function syncCamera() {
+    if (cameraSelect) cameraSelect.value = activePreset;
+    else for (const b of container.querySelectorAll('[data-cam]')) {
+      if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', String(b.dataset.cam === activePreset));
+    }
+  }
+  function preset(k) {
+    if (!Object.hasOwn(V3D_PRESETS,k)) return;
+    cam = { ...V3D_PRESETS[k], panX: 0, panY: 0 };
+    activePreset = k;
+    syncCamera();
+  }
+  cameraSelect?.addEventListener('change', () => { preset(cameraSelect.value); render(); });
+
   // Camera buttons
   for (const btn of container.querySelectorAll('[data-cam]')) {
     btn.addEventListener('click', () => {
@@ -639,13 +657,7 @@ export function createScene3D(container, callbacks = {}) {
         container.classList.toggle('is-expanded', next);
         const grid = container.closest('.es-scene-grid');
         if (grid) grid.classList.toggle('is-expanded', next);
-      } else if (V3D_PRESETS[k]) {
-        cam = { ...V3D_PRESETS[k], panX: 0, panY: 0 };
-        activePreset = k;
-        for (const b of container.querySelectorAll('[data-cam]')) {
-          if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', String(b.dataset.cam === activePreset));
-        }
-      }
+      } else preset(k);
       render();
     });
   }
@@ -735,9 +747,7 @@ export function createScene3D(container, callbacks = {}) {
       cam.yaw = orbitDrag.yaw + (e.clientX - orbitDrag.x) * 0.01;
       cam.pitch = Math.max(-0.35, Math.min(1.52, orbitDrag.pitch + (e.clientY - orbitDrag.y) * 0.01));
       activePreset = '';
-      for (const b of container.querySelectorAll('[data-cam]')) {
-        if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', 'false');
-      }
+      syncCamera();
       render();
       return;
     }
@@ -888,9 +898,7 @@ export function createScene3D(container, callbacks = {}) {
       if (!pose) return;
       ({bounds, phase, explode, explodeTarget, activePreset} = pose);
       cam = {...pose.cam};
-      for (const b of container.querySelectorAll('[data-cam]')) {
-        if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', String(b.dataset.cam === activePreset));
-      }
+      syncCamera();
       updateMotionUI(); render();
       if (explode !== explodeTarget) ensureAnim();
     },
@@ -927,9 +935,7 @@ export function createScene3D(container, callbacks = {}) {
       if (Array.isArray(m.cam) && m.cam.length === 3) {
         cam = { yaw: m.cam[0], pitch: m.cam[1], zoom: m.cam[2], panX: 0, panY: 0 };
         activePreset = '';
-        for (const b of container.querySelectorAll('[data-cam]')) {
-          if (V3D_PRESETS[b.dataset.cam]) b.setAttribute('aria-pressed', 'false');
-        }
+        syncCamera();
       }
       if (m.part) selectedPart = m.part;
       updateMotionUI();

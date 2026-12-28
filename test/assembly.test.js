@@ -161,3 +161,24 @@ test('the focus survives reopening without changing Design; losing the snapshot 
   assert.ok(!q('.es-assembly'));
   assert.ok(!q('[data-el=assemblyLinks] button'));
 });
+
+test('direct Assembly opens only a bound example, keeps pinned focus and can lose access', async t => {
+  const {ui,q,click,pick,design} = setup(t,true);
+  ui.syncScenes([],null,null);
+  click('[data-do=assembly]');
+  assert.match(q('[data-el=assemblyView]').textContent,/No linked assembly/);
+  assert.equal(q('.es-assembly'),null);
+  click('[data-do=review]');
+  ui.syncScenes([row],null,null);
+  const before=[...design];
+  click('[data-do=assembly]');
+  await delay(0);
+  assert.equal(q('nav [aria-current]').textContent,'Assembly');
+  pick('tab:detail');pick('pick:back');pick('pin');
+  click('[data-do=handoffs]');click('[data-do=assembly]');
+  await delay(0);
+  assert.match(q('.ax-current').textContent,/Rear guide/);
+  assert.deepEqual(design,before);
+  ui.syncScenes([],null,null);
+  assert.equal(q('.es-assembly'),null);
+});

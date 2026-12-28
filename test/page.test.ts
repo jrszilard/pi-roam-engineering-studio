@@ -36,11 +36,13 @@ test('render, pin and restore after reload in Roam', { skip: BROWSER_SKIP }, asy
     await browser.wait("document.querySelector('.es-studio [data-el=count]')?.textContent === '1'");
     await browser.evaluate('location.reload()');
     await browser.wait("document.querySelector('.es-studio [data-el=outcome]')?.dataset.verdict === 'reject'");
+    await browser.click('.es-toolbox > summary');
     await browser.click('[data-do=questions]');
     await browser.click('.es-pins [data-index="0"]');
     await browser.click('[data-do=restore]');
     await browser.wait("document.querySelector('.es-studio [data-el=outcome]').dataset.verdict === 'compare'");
     if (scriptedTest) {
+      await browser.click('.es-toolbox > summary');
       await browser.click('[data-do=questions]');
       await browser.click('.es-pins [data-index="0"]');
       await browser.click('[data-do=ask]');
@@ -110,6 +112,7 @@ test('render, pin and restore after reload in Roam', { skip: BROWSER_SKIP }, asy
     await browser.wait("document.querySelector('[data-el=sceneView]').hidden");
     await browser.click('[data-do=review]');
     await browser.wait(resumed);
+    await browser.click('.es-toolbox > summary');
     await browser.click('[data-do=questions]');
     await browser.click('.es-pins [data-index="0"]');
     await browser.click('[data-do=restore]');

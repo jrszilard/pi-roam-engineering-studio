@@ -37,7 +37,7 @@ test('compare at half stroke: preserve camera, show correct changed silhouette, 
   assert.equal($('[aria-label="Project"]').value,'Slide fixture');
   assert.equal($('[aria-label="Design version"]').value,'v2');
   const canvas=$('.es-scene-wrap canvas');
-  click('.es-scene-wrap [data-cam=top]'); click('.es-scene-wrap [data-cam=in]');
+  change('.es-scene-wrap .es-camera-select','top'); click('.es-scene-wrap [data-cam=in]');
   change('.es-scene-wrap [data-3d=phase]','50','input');
   const primary=structuredClone(draw);
   assert.ok(primary.length>200);
@@ -67,7 +67,7 @@ test('retest closes a single open issue; knowledge and evolution link back to th
   change('[aria-label="Retest issue"]','F1'); change('[aria-label="Retest outcome"]','reported-fixed');
   change('.es-ev-quick textarea','Smooth at last. <img src=x onerror=bad>');
   click('.es-ev-quick button[type=submit]'); await new Promise(r=>setImmediate(r));
-  assert.match($('[data-el=testingView] .es-ev-issues').textContent,/0 open issues/);
+  assert.equal(root.querySelector('[data-el=testingView] .es-ev-issues'),null);
   assert.match($('.es-ev-note').textContent,/F1 · reported-fixed/);
   click('[data-do=memory]'); change('.es-ev-search','Smooth','input');
   assert.match($('.es-ev-results').textContent,/Smooth at last/); assert.equal(root.querySelector('.es-ev-results img'),null);
@@ -140,4 +140,76 @@ test('a scene review keeps the original intact, requires a save and shares only 
   assert.match(after.visuals[1].finish,/lever: Amber/);assert.equal(after.visuals[1].study,'');
   assert.deepEqual(sends,[]);tap('discuss');await new Promise(r=>setImmediate(r));
   assert.deepEqual(sends,['VR2']);assert.equal($(`${panel} [data-vr=discuss]`).disabled,true);
+});
+
+test('five destinations, Find by keyboard and one explicit path to wider knowledge',async t=>{
+  const {ui,root,rows,$,click,change}=setup(t,true);
+  const citation=appendIteration(rows,{action:'feedback',snapshot:'release:2',kind:'idea',words:'Compare with F1 before changing this view.'},'chat',18);
+  ui.syncScenes([...rows,citation.raw],null,null);
+  assert.deepEqual([...root.querySelectorAll('nav button')].map(b=>b.textContent),
+    ['Design','Assembly','Bench','Handoffs','History']);
+  assert.equal(root.querySelector('[data-el=benchCount]'),null);
+  const press=(el,key)=>el.dispatchEvent(new window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  click('.es-toolbox > summary');
+  assert.ok($('.es-toolbox').open);
+  press($('[data-do=openStl]'),'Escape');
+  assert.ok(!$('.es-toolbox').open);
+  press($('[data-do=review]'),'/');
+  assert.equal(document.activeElement,$('.es-ev-search'));
+  assert.ok(!$('.es-resources').open);
+  assert.equal($('[data-el=memoryView]').childElementCount,0);
+  change('.es-ev-search','F1','input');
+  assert.equal($('[data-match]').dataset.match,'travel');
+  press($('.es-ev-search'),'Enter');
+  assert.equal($('[aria-label="Design version"]').value,'v1');
+  assert.match($('.es-ev-compare .es-ev-flag').textContent,/F1 · Carriage rubs/);
+  click('[data-do=memory]');
+  change('.es-ev-search','Fasteners v2','input');
+  assert.equal(root.querySelectorAll('[data-match]').length,2);
+  click('.es-resources > summary');
+  await new Promise(r=>setTimeout(r,20));
+  assert.ok($('[data-el=memoryView] input[type=search]'));
+});
+
+test('details and drawing objects stay reachable; motion and camera return with the exact view',t=>{
+  const {click,$,change,root}=setup(t);
+  const stage='.es-scene-wrap ';
+  assert.ok(!$('.es-model-details').open);
+  assert.equal(root.querySelectorAll('.es-model-objects .es-3d-chip').length,8);
+  assert.ok($(stage+'.es-scene-role').hidden);
+  click(stage+'.es-tools > div > button:last-child');
+  assert.ok($('.es-model-details').open);
+  click('.es-model-objects summary');
+  click('.es-model-objects .es-3d-chip-sel');
+  assert.match($(stage+'.es-scene-role').textContent,/Base/);
+  change(stage+'.es-camera-select','top');change(stage+'[data-3d=phase]','65','input');
+  click('[data-custom-scene="release:2"]');
+  change(stage+'[data-3d=phase]','5','input');
+  click('[data-custom-scene="travel:2"]');
+  assert.equal($(stage+'[data-3d=phase]').value,'65');
+  assert.equal($(stage+'.es-camera-select').value,'top');
+  assert.equal(root.querySelector('.es-ev-compare .es-ev-summary .es-ev-flag'),null);
+  click('[data-do=bench]');
+  assert.equal(root.querySelectorAll('[data-el=testingView] .es-other-issues .es-ev-jump').length,1);
+  assert.match($('[data-el=testingView] .es-ev-note').textContent,/Now it reaches/);
+  const canvas=$(stage+'canvas');
+  click('[data-el=testingView] header button:last-child');
+  assert.equal($(stage+'canvas'),canvas);
+  assert.ok(!$('[data-el=sceneView]').hidden);
+});
+
+test('History groups preserved snapshots and separates open issues from all notes',t=>{
+  const {click,$,root}=setup(t);
+  click('[data-do=evolution]');
+  const pane=$('[data-el=evolutionView]');
+  assert.equal(pane.querySelectorAll('details.es-ev-step').length,2);
+  assert.equal(pane.querySelectorAll('details.es-ev-step[open]').length,1);
+  assert.equal(pane.querySelectorAll('[data-snapshot]').length,4);
+  const use=label=>[...pane.querySelectorAll('button')].find(b=>b.textContent.startsWith(label)).click();
+  use('Open issues');
+  assert.equal(pane.querySelectorAll('.es-ev-results:not([hidden]) > .es-ev-note').length,1);
+  use('Notes');
+  assert.equal(pane.querySelectorAll('.es-ev-results:not([hidden]) > .es-ev-note').length,4);
+  use('Versions');
+  assert.ok(!root.querySelector('[data-snapshot="travel:2"]').closest('[hidden]'));
 });
