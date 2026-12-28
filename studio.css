@@ -702,7 +702,10 @@
 
 /* Session pane: the Review stays mounted below the scope line, even on narrow screens. */
 .es-scoped-pane { display:flex; flex-direction:column; height:100%; min-width:0; min-height:0 }
-.es-scoped-pane > .es-host { flex:1 1 0; min-height:0 }
+/* The chat tab is a flex column with a minimum height, not a definite height.
+   Both the project pane and direct Review tabs must claim the available space:
+   the size-contained viewer cannot give a percentage-height parent its height. */
+.es-scoped-pane, .es-host { flex:1 1 0 }
 .es-scope-bar, .es-scope-notice { color:#203d49; background:#f1f7f7; font:13px/1.45 system-ui,sans-serif }
 .es-scope-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:5px 14px; border-bottom:1px solid #d6e3e5 }
 .es-scope-bar > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600 }
@@ -712,3 +715,52 @@
 .es-scope-notice button { padding:8px 14px; background:#096961; color:#fff; border:0; font-weight:600 }
 .es-scope-notice button:disabled { opacity:.65; cursor:wait }
 .es-scope-notice [role=alert] { color:#973527 }
+
+/* Drawing stays inside this Review pane. The sheet has intrinsic proportions; scale its
+   box, not just its content, so the pointer's bounding rect always matches the paper. */
+.es-studio .es-ink-menu { position:relative; margin-left:auto }
+.es-studio .es-ink-menu summary { display:flex; align-items:center; gap:6px; font-weight:650; font-size:13px; line-height:1.3; cursor:pointer; padding:7px 10px; background:var(--sea); color:white; border-radius:8px }
+.es-ink-menu .es-tool-list { width:min(208px,calc(100cqw - 116px)); right:0 }
+.es-ink-menu + .es-toolbox { margin-left:0 }
+.es-studio .es-ink-history button:not([hidden]) { margin-top:12px; border:1px solid var(--rule); color:var(--sea); background:white }
+.es-ink { display:flex; flex-direction:column; gap:9px; height:100%; min-height:520px; padding:12px; background:#f2f6f7; color:var(--ink); overflow:auto; overscroll-behavior:contain }
+.es-ink .ink-row { display:flex; flex:none; flex-wrap:wrap; align-items:center; gap:6px; min-width:0 }
+.es-ink h2 { font-size:17px; font-weight:650; line-height:1.25; flex:1 1 auto }
+.es-ink .ink-caption, .es-ink [role=status] { font-size:12px; color:#486070; line-height:1.4; overflow-wrap:anywhere }
+.es-ink .ink-caption { font-weight:600 }
+.es-studio .es-ink button { background:white; border:1px solid var(--rule); padding:6px 9px; color:var(--ink); font-size:13px; white-space:normal }
+.es-ink :is(input,textarea,select) { border-radius:7px; border:1px solid #c2d2dc; color:var(--ink); background:white; padding:8px; min-width:0; font:inherit; font-size:14px }
+.es-ink .ink-tools { padding:6px; gap:4px; background:white; border:1px solid var(--rule); border-radius:11px }
+.es-ink .ink-tools select { font-size:13px; padding:6px; min-height:34px }
+.es-studio .es-ink .ink-tools button { border-color:transparent; padding:5px 6px; min-width:33px }
+.es-studio .es-ink .ink-tools button[aria-pressed=true] { background:var(--pale); border-color:var(--sea); color:var(--sea) }
+.es-ink .ink-swatches, .es-ink .ink-adjust { gap:1px }
+.es-ink .ink-adjust { margin-left:auto }
+.es-ink .ink-swatches i { display:block; width:18px; height:18px; border-radius:50%; border:1px solid #16304233 }
+.es-ink [data-colour=Red] i { background:#dc352b }
+.es-ink [data-colour=Navy] i { background:#102c44 }
+.es-ink [data-colour=Blue] i { background:#1562d2 }
+.es-ink [data-colour=Green] i { background:#00855a }
+.es-ink [data-colour=Gold] i { background:#f2ab13 }
+.es-ink [data-colour=White] i { background:#fff }
+.es-ink .ink-paper { display:flex; justify-content:center; align-items:center; flex:1 1 0; min-height:195px; min-width:0; padding:6px; background:#e3ebef; border-radius:10px }
+.es-ink .ink-paper canvas { display:block; width:auto; height:auto; max-height:100%; max-width:100%; min-width:0; cursor:crosshair; background:white; box-shadow:0 1px 6px #10283821; touch-action:none; user-select:none }
+.es-ink .ink-paper canvas[data-tool=Text] { cursor:text }
+.es-ink .ink-paper canvas[data-tool=View] { cursor:default; touch-action:auto }
+.es-ink .ink-notes input { flex:1 1 140px }
+.es-ink .ink-notes textarea { flex:2 1 240px; resize:vertical; line-height:1.3; max-height:150px }
+.es-ink .ink-notes:has(input[hidden]+textarea[hidden]) { display:none }
+.es-ink .ink-actions { justify-content:flex-end }
+.es-studio .es-ink [data-ink=send], .es-studio .es-ink [data-ink=send]:hover:not(:disabled) { color:white; background:var(--sea) }
+.es-studio .es-ink [data-ink=discard] { color:#a9271c; border-color:#db9a94 }
+.es-ink .ink-list { display:grid; gap:7px; padding-bottom:12px }
+.es-studio .es-ink .ink-list button { display:block; text-align:left; font-size:15px; overflow-wrap:anywhere; min-width:0; padding:13px }
+.es-ink .ink-list small { display:block; color:var(--muted); margin-top:4px; font-weight:400; line-height:1.45 }
+@container studio (max-width:520px) {
+  .es-ink { padding:8px; gap:6px }
+  .es-ink .ink-tools { gap:2px; padding:4px }
+  .es-ink h2 { font-size:15px }
+  .es-ink .ink-adjust { margin-left:0 }
+  .es-ink .ink-paper { padding:3px }
+  .es-studio .es-ink .ink-tools button { min-width:29px; padding:4px }
+}

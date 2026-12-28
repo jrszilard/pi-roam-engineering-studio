@@ -893,6 +893,17 @@ export function createScene3D(container, callbacks = {}) {
 
   return {
     setScene,
+    freeze() {
+      if (comparison !== 'current') throw Error('Choose Current or open the earlier snapshot before drawing.');
+      if (!scene || !canvas.clientWidth || !canvas.clientHeight) throw Error('Open a visible 3D model first.');
+      stopAnim(); render();
+      const copy = document.createElement('canvas');
+      const scale = Math.min(1440 / Math.max(canvas.width,canvas.height), Math.sqrt(1200000 / (canvas.width*canvas.height)));
+      copy.width = Math.round(canvas.width * scale); copy.height = Math.round(canvas.height * scale);
+      copy.getContext('2d').drawImage(canvas,0,0,copy.width,copy.height);
+      return { canvas:copy, id:scene.id, pose:[phase,explode,cam.yaw,cam.pitch,cam.zoom,cam.panX,cam.panY],
+        camera:activePreset || 'Orbit', part:selectedPart || '' };
+    },
     pose: () => ({cam:{...cam}, bounds, phase, explode, explodeTarget, activePreset}),
     restorePose(pose) {
       if (!pose) return;

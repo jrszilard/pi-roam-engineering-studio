@@ -5,7 +5,8 @@ import { Gives, ServerRuntime, WorkspaceKindOf, thingServer } from '@earendil-wo
 import { Review, studio } from './contract.ts';
 import { workerQueue } from './job-server.ts';
 import { journalIntact } from './journal.js';
-import { ask, sendVisualReview, sendMarkupReview, sendHandoffQuestion } from './ask.ts';
+import { appendDrawing, drawingIndex, prepareDrawing, readDrawing } from './drawing-store.ts';
+import { ask, sendDrawing, sendVisualReview, sendMarkupReview, sendHandoffQuestion } from './ask.ts';
 import { inspectHandoff, handoffQuestion } from './handoff-server.ts';
 import { packet } from './packet.js';
 import { inspectPin } from './review.js';
@@ -27,6 +28,7 @@ const Pins = studio.thingValue(Review, 'pins', { version: 1, schema: arr(str()),
 const Notes = studio.thingValue(Review, 'notes', { version: 1, schema: arr(str()), empty: [] as string[] });
 
 // Drawing callouts and area markups, validated canonically against the packet bounds.
+const Drawings = studio.thingValue(Review, 'drawings', { version: 1, schema: arr(str()), empty: [] as string[] });
 const Markups = studio.thingValue(Review, 'markups', { version: 1, schema: arr(str()), empty: [] as string[] });
 
 // Advisory bench drafts (predicted vs measured, verbatim words, selected media hashes).
@@ -53,10 +55,11 @@ export default defineFacet(host => {
   const queue = workerQueue();
   thingServer(host, Review, {
     accepts: {1: {}, 2: {}},
-    values: [Pins, Jobs, Notes, Markups, Bench, Scenes, Iterations],
+    values: [Pins, Jobs, Notes, Drawings, Markups, Bench, Scenes, Iterations],
     implement: ({ thing, workspace, caller, self }) => {
       const pins = Pins.at(self, thing);
       const notes = Notes.at(self, thing);
+      const drawings = Drawings.at(self, thing);
       const markups = Markups.at(self, thing);
       const bench = Bench.at(self, thing);
       const seeds = Scenes.at(self, thing);
@@ -97,6 +100,37 @@ export default defineFacet(host => {
         questions: () => pins.value,
         notes: () => self.derive([notes.value,pins.value], ([rows,questions])=>
           notesIntact(packet,questions,rows) ? rows : ['{"status":"INVALID"}']),
+        drawings: () => self.derive([drawings.value], ([rows]) => drawingIndex(rows)),
+        openDrawing: async ({ id }, ctx) => {
+          const rows = await until(drawings.value, () => true, ctx);
+          try { return JSON.stringify(readDrawing(rows, id)); }
+          catch { throw invalid('args', 'Select an available drawing in this Review.'); }
+        },
+        saveDrawing: async (raw, ctx) => {
+          if (ctx.principal?.kind !== 'person') throw forbidden('Only people can save drawings.');
+          const history = await until(timeline, () => true, ctx);
+          let sheet: ReturnType<typeof prepareDrawing>;
+          try { sheet = prepareDrawing(raw, history); }
+          catch (error) { throw invalid('args', (error as Error).message); }
+          let saved = '';
+          const at = Date.now();
+          await drawings.update(rows => {
+            try {
+              const result = appendDrawing(rows, sheet, at);
+              saved = JSON.stringify(result.meta);
+              return result.rows;
+            } catch (error) { throw invalid('args', (error as Error).message); }
+          }, ctx);
+          return saved;
+        },
+        discussDrawing: async ({id, hash}, ctx) => {
+          if (ctx.principal?.kind !== 'person') throw forbidden('Only people can share drawings.');
+          const rows = await until(drawings.value, () => true, ctx);
+          const { meta } = readDrawing(rows, id);
+          if (meta.hash !== hash) throw invalid('args', 'Reopen the exact drawing before sharing.');
+          await sendDrawing({workspace, given, place, host:runtime.value.host}, thing, meta, ctx);
+          return id;
+        },
         markups: () => self.derive([markups.value], ([rows]) =>
           markupsIntact(packet, rows) ? rows : ['{"status":"INVALID"}']),
         addMarkup: async (input, ctx) => {

@@ -52,7 +52,7 @@ const route: RouteShape<number | null> = {
   },
   format: index => index == null ? [] : [`q${index + 1}`],
 };
-const read = ['questions', 'jobs', 'boot', 'preferences', 'notes', 'markups', 'bench', 'timeline'] as const;
+const read = ['drawings', 'questions', 'jobs', 'boot', 'preferences', 'notes', 'markups', 'bench', 'timeline'] as const;
 
 export default defineFacet((_host, self) => {
   thingPage(self, Review, {
@@ -182,6 +182,19 @@ function Studio({ held, thing, workspace, route: position }: Omit<StudioProps, '
   useLayoutEffect(() => {
     instance.current?.syncModel(modelStatus);
     const write = held.can.contribute;
+    const access = held.can.read;
+    instance.current?.syncDrawings(held.data.drawings, access ? async (id: string) => {
+      const result = await action.overlap(ctx => access.openDrawing({id}, ctx));
+      if (result.kind !== 'done') throw Error('Unable to open this drawing.');
+      return JSON.parse(result.value);
+    } : null, write ? async (raw: string) => {
+      const result = await action.run(ctx => write.saveDrawing(raw,ctx));
+      if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A save is in progress.');
+      return JSON.parse(result.value);
+    } : null, write && agentHold.kind === 'ready' ? async (id: string, hash: string) => {
+      const result = await action.run(ctx => write.discussDrawing({id,hash},ctx));
+      if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A send is in progress.');
+    } : null);
     instance.current?.sync(held.data.questions, write ? async (raw: string) => {
       const result = await action.run(ctx => write.pin(raw, ctx));
       if (result.kind !== 'done') throw Error(result.kind === 'failed' ? result.error : 'A question is already being saved.');

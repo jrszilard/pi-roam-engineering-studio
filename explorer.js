@@ -214,7 +214,8 @@ export function renderGuideExplorer(container, explorer, hooks = {}) {
   }
 
   draw();
-  return { refresh: () => { if (viewer) viewer.setScene(guideToScene(explorer, keeper), { markups: hooks.getMarkups ? hooks.getMarkups() : [], markupMode: markup3d }); }, destroy: destroyViewer };
+  return { freeze: () => viewer?.freeze(), pause: () => viewer?.pause(), resize: () => viewer?.resize(),
+    refresh: () => { if (viewer) viewer.setScene(guideToScene(explorer, keeper), { markups: hooks.getMarkups ? hooks.getMarkups() : [], markupMode: markup3d }); }, destroy: destroyViewer };
 }
 
 export function renderCompartmentsExplorer(container, explorer, hooks = {}) {
@@ -396,5 +397,6 @@ export function renderCompartmentsExplorer(container, explorer, hooks = {}) {
   }
 
   draw();
-  return { refresh: () => { if (viewer) viewer.setScene(buildCompScene(), { markups: hooks.getMarkups ? hooks.getMarkups() : [], markupMode: markup3d }); }, destroy: destroyViewer };
+  return { freeze: () => viewer?.freeze(), pause: () => viewer?.pause(), resize: () => viewer?.resize(),
+    refresh: () => { if (viewer) viewer.setScene(buildCompScene(), { markups: hooks.getMarkups ? hooks.getMarkups() : [], markupMode: markup3d }); }, destroy: destroyViewer };
 }

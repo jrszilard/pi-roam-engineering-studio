@@ -409,6 +409,7 @@ export function renderScenePanel(container, opts) {
   syncHistory(opts.book,opts.item);
   return {
     refresh, syncHistory,
+    freeze: () => ({...viewer.freeze(), model:activeScene, snapshot:opts.item?.key}),
     pose: () => viewer?.pose(), pause: () => viewer?.pause(), resize: () => viewer?.resize(),
     focusMarkup(m) {
       selectedMarkupId = m.id;

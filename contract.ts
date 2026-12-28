@@ -106,9 +106,18 @@ export const ReviewV3 = ReviewV2.evolve(e => e
   .changeTick('contribute', { gives: ['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff'] }));
 
 // The transcript receives only the saved visual entry on explicit submission.
-export const Review = ReviewV3.evolve(e => e
+export const ReviewV4 = ReviewV3.evolve(e => e
   .addMethod('discussVisual',obj({id:str({min:3,max:12})}),str())
   .changeTick('contribute',{gives:['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff','discussVisual']}));
+
+// Additive controls and a separate drawing index. Older scene journals remain untouched.
+export const Review = ReviewV4.evolve(e => e
+  .addState('drawings', arr(str()))
+  .addMethod('openDrawing', obj({id:str({min:2,max:4})}), str())
+  .addMethod('saveDrawing', str({min:2,max:800000}), str())
+  .addMethod('discussDrawing', obj({id:str({min:2,max:4}),hash:str({min:64,max:64})}), str())
+  .changeTick('read', { gives: ['questions','jobs','notes','markups','bench','scenes','boot','preferences','timeline','handoffReview','drawings','openDrawing'] })
+  .changeTick('contribute', { gives: ['read','pin','ask','addNote','addMarkup','removeMarkup','sendMarkups','addBench','removeBench','publishScene','removeScene','logIteration','askHandoff','discussVisual','saveDrawing','discussDrawing'] }));
 
 // The transcript gets a reference, not a permanent second copy of a person's question.
 export type Asked = { version: 1; review: IdOf<typeof Review>; index: number; binding: string };

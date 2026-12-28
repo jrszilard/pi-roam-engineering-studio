@@ -1,4 +1,5 @@
 // One mounted view per review. Never share transient selections, notes or DOM IDs between panes.
+import { drawingPad } from './drawing-pad.js';
 import { packet } from './packet.js';
 import { caddyView } from './drawing.js';
 import { controlCentre } from './controls.js';
@@ -78,6 +79,14 @@ function layout(native) {
     <div class="es-width es-sheet">
       <div class="es-product-bar" data-el="productBar" role="group" aria-label="Active models and reference studies">
         <div class="es-product-custom" data-el="customScenes"></div>
+        <details class="es-ink-menu" data-el="inkMenu">
+          <summary>${glyph('markup')} Draw</summary>
+          <div class="es-tool-list">
+            <button type="button" data-pad="idea">Sketch an idea</button>
+            <button type="button" data-pad="part">Draw on part</button>
+            <button type="button" data-pad="list">Saved drawings</button>
+          </div>
+        </details>
         <details class="es-toolbox" data-el="toolbox">
           <summary>Tools</summary><div class="es-tool-list">
             <button type="button" class="es-product-new" data-do="newModel">+ New from chat</button>
@@ -111,6 +120,7 @@ function layout(native) {
       </aside>
       <div data-el="explorerView" hidden></div>
       <div data-el="sceneView" hidden></div>
+      <div data-el="inkHistory" class="es-ink-history" hidden><button type="button" data-el="inkList"></button></div>
       <div data-el="evolutionView" hidden></div>
       <div data-el="testingView" hidden></div>
       <div data-el="handoffView" hidden></div>
@@ -341,6 +351,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     el.sceneView.hidden = !onReview || activeProduct !== 'scene';
     el.visualView.hidden=screen!=='visual';
     el.assemblyView.hidden = screen !== 'assembly';
+    el.inkMenu.open = false;
+    el.inkHistory.hidden = screen !== 'evolution';
     el.evolutionView.hidden = screen !== 'evolution';
     el.testingView.hidden = screen !== 'bench';
     el.handoffView.hidden = screen !== 'handoffs';
@@ -388,7 +400,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     const related = currentView() && currentView().scene.id === book.byKey.get(customId)?.scene.id;
     const pose = related ? leaving : poses.get(customId);
     root.scrollTop = 0;
-    el.toolbox.open = false;
+    el.toolbox.open = el.inkMenu.open = false;
     awaitingDesign = false;
     explorerApi?.destroy?.();
     explorerApi = null;
@@ -461,9 +473,10 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     const items = [];
     for (const f of files.slice(0, 8)) {
       const buf = await f.arrayBuffer();
-      items.push({ name: f.name, parsed: parseStlBytes(buf) });
+      items.push({ name: f.name, parsed: parseStlBytes(buf), hash: await fileIdentity(buf) });
     }
     const sc = stlItemsToScene(items, { sourceKind: 'import' });
+    meshFiles.set(sc,items.map(item=>item.hash));
     runtimeScenes.set(sc.id, sc);
     if (modal.open) modal.close();
     renderProductBar();
@@ -1190,9 +1203,47 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     render();
   }
   const fail = error => { if (modal.open) el.error.textContent = error.message; else notify(error.message); };
+  // Mesh imports are transient. Bind their actual loaded bytes, never a filename or project path.
+  const meshFiles = new WeakMap();
+  async function fileIdentity(bytes) {
+    try {
+      const hash = await crypto.subtle.digest('SHA-256',bytes);
+      return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    } catch { return null; } // Keep inspection available even if a browser lacks Web Crypto.
+  }
+  const ink = drawingPad({root, shell, native, menu:el.inkMenu, history:el.inkList, fail,
+    pause() {scenePanelApi?.pause(); caddy3d?.pause(); explorerApi?.pause();},
+    restore() {scenePanelApi?.resize(); caddy3d?.resize(); explorerApi?.resize();},
+    openModel(key,leave) {
+      const item = book.byKey.get(key);
+      if (!item || item.archived || book.latest.get(item.scene.id)?.archived) return false;
+      leave(); openSnapshot(key);
+    },
+    freeze() {
+      const viewer = activeProduct==='scene' ? scenePanelApi : activeProduct==='caddy' ? (viewMode==='3d' && caddy3d) : explorerApi;
+      const frame = viewer && viewer.freeze();
+      if(!frame) throw Error('Open a 3D model or switch this reference to 3D first.');
+      const {canvas,pose,camera,part,snapshot,model} = frame;
+      const common = {pose,camera,part};
+      if(activeProduct!=='scene') return {canvas,source:{...common,kind:'reference',reference:activeProduct,variant:frame.id,label:frame.id}};
+      if(snapshot) {
+        const item = currentView();
+        if(!item || item.key!==snapshot || frame.id!==snapshot || item.archived || book.latest.get(item.scene.id)?.archived)
+          throw Error('Open an available snapshot to draw on.');
+        return {canvas,source:{...common,kind:'scene',snapshot,revision:model.revision,label:model.title}};
+      }
+      const files = meshFiles.get(model);
+      if(!files || !files.every(Boolean)) throw Error('Reimport this STL in a secure window for an exact file identity.');
+      return {canvas,source:{...common,kind:'stl',files}};
+    },
+  });
   const events = new AbortController();
   const options = {signal:events.signal};
   root.addEventListener('keydown', event => {
+    if (ink.open()) return;
+    if (event.key==='Escape' && el.inkMenu.open) {
+      el.inkMenu.open=false; el.inkMenu.querySelector('summary').focus(); return;
+    }
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || shell.querySelector('dialog[open]')) return;
     if (event.key === 'Escape' && el.toolbox.open) {
       el.toolbox.open = false;
@@ -1204,6 +1255,8 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
   },options);
   modal.addEventListener('close', () => { if (!modal.open && deferredAsk) notify(''); }, options);
   root.addEventListener('click',event=>{
+    if (!el.inkMenu.contains(event.target)) el.inkMenu.open=false;
+    if (ink.open()) { el.toolbox.open=false; return; }
     const calloutSvg = event.target.closest('[data-markup-id]');
     if (calloutSvg) {
       selectedMarkupId = calloutSvg.dataset.markupId;
@@ -1427,6 +1480,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       notes = [...saved]; addNote = handler;
       if (refreshCompare && modal.open) refreshCompare();
     },
+    syncDrawings(rows, read, save, send) { ink.sync(rows, read, save, send); },
     syncMarkups(saved, onAdd, onRemove, onSend) {
       markups = [...saved];
       addMarkup = onAdd;
@@ -1463,7 +1517,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       }
       if (selected) {
         const head = book.latest.get(selected.scene.id);
-        const next = old.latest.get(selected.scene.id) === selected && activeScreen === 'review' ? head : currentView();
+        const next = old.latest.get(selected.scene.id) === selected && activeScreen === 'review' && !ink.open() ? head : currentView();
         if (!next) {
           switchProduct('caddy');
         } else if (next.key !== selected.key || JSON.stringify(next.scene) !== JSON.stringify(selected.scene)) {
@@ -1471,7 +1525,7 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
         } else {
           scenePanelApi?.syncHistory(book,next);
         }
-      } else if (activeProduct !== 'scene' && activeScreen === 'review') {
+      } else if (activeProduct !== 'scene' && activeScreen === 'review' && !ink.open()) {
         const newest = now.find(i => !old.latest.has(i.scene.id));
         if (newest) openSnapshot(newest.key);
       }
@@ -1528,6 +1582,6 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
       if (action('save')) action('save').disabled = !save || pending;
       if (changed && modal.open && el.detail.querySelector('.es-pins button')) list();
     },
-    destroy(){active=false;visuals.destroy();assemblies.destroy();library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
+    destroy(){active=false;ink.destroy();visuals.destroy();assemblies.destroy();library?.destroy();caddy3d?.destroy();explorerApi?.destroy?.();scenePanelApi?.destroy?.();clearKitState();events.abort();clearTimeout(timer);modal.close();root.replaceChildren();},
   };
 }

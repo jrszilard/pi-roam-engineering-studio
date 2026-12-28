@@ -1,4 +1,5 @@
 // Exercise a real server and worker facet, with a scripted model and no machine location.
+import { deflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { root } from './source.ts';
@@ -14,6 +15,9 @@ import { packet } from '../packet.js';
 import { makePin } from '../review.js';
 
 
+const sketch = JSON.stringify({width:64,height:64,source:{kind:'idea'},title:'Study',note:'Round this corner?',
+  pixels:deflateSync(Buffer.alloc(64*64*3,128)).toString('base64')});
+
 test('the agent inspects the original pin, not the most recent reach', async t => {
   const server = await testServer({ plugins: [root, TEST_MODEL_PROVIDER] }, context);
   t.after(() => server.close(context));
@@ -26,6 +30,7 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       await until(place.state, () => place.makeThing !== undefined, within('make', ctx));
       const { thing } = await place.makeThing!({ kind: Review.name, name: 'Caddy', input: {} }, ctx);
       const ref = await ctx.get(Review.contract, { workspace, thing });
+      await ref.saveDrawing!(sketch,ctx);
       for (const reach_mm of [110, 80]) {
         const view = { sample: 41, reach_mm, shelf_mm: null, labels: true, part: 'tray', option: 'short' };
         await ref.pin!(JSON.stringify(makePin(packet, view, `Reach ${reach_mm}?`)), ctx);
@@ -63,6 +68,10 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       checks: [{ label: 'Tip clearance', value: '0.8 mm', status: 'pass', note: 'Estimated; verify in Python' }],
     });
     const code = `
+      const entries = await tools.lakeshore__engineering__review__list_drawings({review:${JSON.stringify(review)}});
+      const [saved] = JSON.parse(entries.result);
+      const sheet = await tools.lakeshore__engineering__review__view_drawing({review:${JSON.stringify(review)},id:saved.id});
+      const drawing = [saved.id,sheet.image.data.slice(0,8),JSON.parse(sheet.result).hash===saved.hash];
       const pub = await tools.lakeshore__engineering__review__publish_scene({sceneJson:${JSON.stringify(newScene)}});
       const grouped = await tools.lakeshore__engineering__review__organize_views({review:pub.review,expected:1,keys:['chat-latch'],project:'Bench demo',version:'v1'});
       const feedback = await tools.lakeshore__engineering__review__record_feedback({review:pub.review,snapshot:'chat-latch',kind:'test',words:'The arm rubs.',issue:'Arm rubs'});
@@ -86,7 +95,7 @@ test('the agent inspects the original pin, not the most recent reach', async t =
       const prods = await tools.lakeshore__engineering__review__list_products({});
       const guide = await tools.lakeshore__engineering__review__list_products({product:'guide'});
       const comps = await tools.lakeshore__engineering__review__list_products({product:'compartments'});
-      return { pub, grouped, feedback, history, loop, visual, scenes, single, all, marks, bench, mem, prods, guide, comps };
+      return { drawing, pub, grouped, feedback, history, loop, visual, scenes, single, all, marks, bench, mem, prods, guide, comps };
     `;
     agent.respond([
       fauxAssistantMessage([fauxToolCall('codemode', { code })], { stopReason: 'toolUse' }),
@@ -97,6 +106,7 @@ test('the agent inspects the original pin, not the most recent reach', async t =
     const jsonStart = rawText.indexOf('{');
     assert(jsonStart >= 0, rawText);
     const out = JSON.parse(rawText.slice(jsonStart));
+    assert.deepEqual(out.drawing,['D1','iVBORw0K',true]);
     assert.equal(out.pub.sceneId, 'chat-latch');
     assert.equal(out.grouped.result,'saved');
     assert.equal(out.feedback.result,'F1');
@@ -211,7 +221,7 @@ test('a review inherited from above sends only from its participating session', 
   t.after(() => server.close(context));
   const principal = await owner(server, context);
   const pi = await server.host.root(async ctx => (await ctx.get(Things, {})).pi({}, ctx), context);
-  const provider = await testModelProvider(server, { workspace: pi, by: principal, script: ['Markup received', 'Pin received'] }, context);
+  const provider = await testModelProvider(server, { workspace: pi, by: principal, script: ['Markup received', 'Pin received', 'Drawing received'] }, context);
   const { workspace } = await server.host.root(async ctx => makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, {
     workspace: pi, name: 'Child', by: { kind: 'person', person: principal.person },
     input: { model: { provider, model: ids.model('faux-1'), thinking: 'off' } },
@@ -226,14 +236,20 @@ test('a review inherited from above sends only from its participating session', 
     await ref.addMarkup!({ id: 'm_box', kind: 'box', space: '3d', scene: 'arm', part: 'roller',
       p3d: [3, 4, 5], local3d: [3, 4, 5], b3d: [4, 5, 6], phase: 0, cam: [-1, .4, 2],
       option: 'custom', sample: 0, pinIndex: null, note: 'How does this move?' }, ctx);
+    const {id,hash} = JSON.parse(await ref.saveDrawing!(sketch,ctx));
+    await assert.rejects(ref.discussDrawing!({id,hash},ctx));
     // The review’s own non-session home must never select a conversation.
     await assert.rejects(ref.sendMarkups!({ scene: 'arm' }, ctx));
     await assert.rejects(ref.ask!(0, ctx));
     return thing;
   }, context, { principal });
-  const submit = (pin: boolean) => server.host.root(async ctx => {
+  const submit = (pin: boolean|'drawing') => server.host.root(async ctx => {
     const ref = await ctx.get(Review.contract, { workspace, thing });
     await until(ref.state, () => ref.sendMarkups !== undefined, within('contribute in session', ctx));
+    if(pin==='drawing') {
+      const {id,hash} = JSON.parse(await ref.saveDrawing!(sketch,ctx));
+      return ref.discussDrawing!({id,hash},ctx);
+    }
     return pin ? ref.ask!(0, ctx) : ref.sendMarkups!({ scene: 'arm' }, ctx);
   }, context, { principal });
   const answers = () => server.host.root(async ctx => (await ctx.get(SessionControl, { session: sessionOf(workspace) }))
@@ -241,13 +257,14 @@ test('a review inherited from above sends only from its participating session', 
   if (!scriptedTest) {
     await assert.rejects(submit(false)); // A test provider is still refused by ordinary builds.
     await assert.rejects(submit(true));
+    await assert.rejects(submit('drawing'));
     return;
   }
-  for (const pin of [false, false, true]) {
+  for (const pin of [false, false, true, 'drawing', 'drawing'] as const) {
     await submit(pin);
     for (let i = 0; i < 150 && (await answers()).state === 'working'; i++) await sleep(40);
   }
   const rows = (await answers()).answers;
-  assert.deepEqual(rows.map(a => a.text), ['Markup received', 'Pin received']);
+  assert.deepEqual(rows.map(a => a.text), ['Markup received', 'Pin received', 'Drawing received']);
   assert.ok(rows.every(a => a.author?.kind === 'person'));
 });

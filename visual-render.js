@@ -3,7 +3,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { v3dNormal, v3dParseHex, v3dShapePolygons } from './view3d.js';
 import { sceneLocalToWorld } from './scene.js';
 
-function png(pixels, w, h) {
+export function png(pixels, w, h) {
   const chunk = (name, bytes) => {
     const b = Buffer.alloc(12 + bytes.length);
     b.writeUInt32BE(bytes.length);
