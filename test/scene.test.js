@@ -107,3 +107,46 @@ test('caddyToScene produces valid workshop-scene/1 with overhang warning', () =>
   assert.equal(sc.motion.max, 110);
   assert.equal(MAX_SCENES, 96);
 });
+
+const staged = {
+  schema: 'workshop-scene/1', id: 'indexer', title: 'Lift and return',
+  motion: {cycle_s: 8, stages: [{at: 0, label: 'Advance'}, {at: 24.5, label: 'Lift'}, {at: 65, label: 'Reset'}],
+    details: [{label: 'Axle', view: 'side', center: [14, 2, 5], span: 20, parts: ['arm']}]},
+  parts: [
+    {id:'rail', boxes:[[0,0,0,90,12,2]]},
+    {id:'truck', boxes:[[0,0,2,10,5,4]], motion:{kind:'translate',axis:[1,0,0],keyframes:[[0,0],[24.5,12],[65,12],[100,0]]}},
+    {id:'arm', boxes:[[2,1,4,7,3,6]], parent:'truck', explode:[0,8,0],
+      motion:{kind:'rotate',axis:[0,1,0],pivot:[2,2,5],keyframes:[[0,0],[24.5,0],[50,-90],[65,0],[100,0]]}},
+  ],
+};
+
+test('a staged mechanism holds while its child turns, then resets; picks invert the same track', () => {
+  const row = sceneRow(staged);
+  const scene = inspectScene(row).scene;
+  assert.equal(sceneRow(scene), row);
+  assert.equal(scene.motion.default, 0);
+  assert.equal(scene.motion.stages[1].at, 24.5);
+  assert.equal(scene.motion.details[0].parts[0], 'arm');
+  assert.equal(scene.parts[2].motion.minDeg, -90);
+  const world = (t, ex=0) => sceneLocalToWorld(scene, 'arm', [7,2,5], t, ex);
+  assert.deepEqual(world(0), world(1));
+  assert.deepEqual(world(.245), [19,2,5]);
+  assert.deepEqual(world(.5,1), [14,10,10]);
+  assert.deepEqual(world(.825), [13,2,5]);
+  for (let i = 0; i <= 1000; i++) {
+    assert.deepEqual(sceneWorldToLocal(scene,'arm',world(i/1000,.6),i/1000,.6),[7,2,5]);
+  }
+});
+
+test('reject partial or ambiguous tracks, malformed stages and unknown close-up parts', () => {
+  for (const keys of [[], [[0,1]], [[0,1],[90,0]], [[1,1],[100,0]], [[0,1],[0,2],[100,0]],
+    [[0,1],[55,0],[54,0],[100,0]], [[0,1],[100,Infinity]], [[0,0],[100,10001]], [[0,0],[100,'4']],
+    [[0,0],[100,6,5]], Array.from({length:129},(_,i)=>[i,0])]) {
+    const s = structuredClone(staged); s.parts[1].motion.keyframes = keys;
+    assert.throws(() => makeScene(s), /keyframe/i);
+  }
+  for (const edit of [m=>delete m.stages, m=>m.stages=[], m=>m.stages[1].at=0, m=>m.stages[0].at=1,
+    m=>m.stages[2].label='', m=>m.details[0].parts=['no'], m=>m.details[0].span=0, m=>m.details[0].view='foo']) {
+    const s=structuredClone(staged); edit(s.motion); assert.throws(()=>makeScene(s));
+  }
+});

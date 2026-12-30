@@ -764,3 +764,32 @@
   .es-ink .ink-paper { padding:3px }
   .es-studio .es-ink .ink-tools button { min-width:29px; padding:4px }
 }
+
+/* Staged motion stays local to the reader. Insets never replace the pickable canvas. */
+.es-3d-stage.has-cycle, .es-scene-wrap .es-3d-stage-tall.has-cycle:not(.is-expanded) { height:auto; container-type:inline-size }
+.es-3d-stage.has-cycle .es-3d-wrap { height:auto }
+.es-3d-stage.has-cycle .es-3d-canvas { flex:none; height:clamp(200px,30vh,395px) }
+.es-3d-stage.has-cycle.is-expanded .es-3d-canvas { height:62vh }
+.es-cycle, .es-cycle-details { border-top:1px solid var(--rule); background:white; padding:7px 10px; min-width:0 }
+.es-cycle-row, .es-cycle-details:not([hidden]) { display:flex; align-items:center; gap:6px }
+.es-cycle-row label { display:flex; align-items:center; gap:3px; color:var(--muted); font-size:12px }
+.es-cycle-row input { margin:0; accent-color:var(--sea) }
+.es-studio .es-cycle-row :is(button,select) { min-width:0; border:1px solid var(--rule); border-radius:6px; background:#f7fafb; font-size:12px; color:var(--ink); padding:4px 6px; min-height:30px }
+.es-cycle-row [data-3d=stage] { flex:1; color:var(--sea); font-weight:650; text-overflow:ellipsis }
+.es-cycle-note:not(:empty) { margin-top:5px; line-height:1.4; color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+.es-studio .es-cycle-details button { border:1px solid var(--rule); flex:1 1 0; min-width:0; padding:0; background:#f5f9fb; overflow:hidden; text-align:left; cursor:zoom-in; border-radius:7px; color:var(--ink) }
+.es-studio .es-cycle-details button:not([hidden]) { display:block }
+.es-cycle-details span { display:block; font-size:11px; font-weight:650; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:4px 6px }
+.es-cycle-details canvas { display:block; width:100%; height:clamp(61px,14cqw,120px); background:white }
+.es-studio .es-cycle-details button[aria-pressed=true] { border-color:var(--sea); color:var(--sea); cursor:zoom-out }
+.es-cycle-details [aria-pressed=true] canvas { height:clamp(136px,32cqw,280px) }
+.es-3d-stage.has-cycle .es-3d-scrub { flex-wrap:nowrap }
+.es-3d-stage.has-cycle .es-3d-scrub span { display:none }
+.es-3d-stage.has-cycle .es-3d-scrub output { min-width:42px }
+@container (max-width:440px) {
+  .es-cycle-row, .es-3d-stage.has-cycle .es-3d-motion { gap:4px }
+  .es-cycle, .es-cycle-details, .es-3d-stage.has-cycle .es-3d-motion { padding:6px }
+  .es-studio .es-cycle-row :is(button,select) { padding:4px 3px; font-size:11px }
+  .es-3d-stage.has-cycle .es-3d-scrub { flex-basis:100px }
+  .es-3d-stage.has-cycle .es-3d-canvas { height:clamp(174px,22vh,248px) }
+}

@@ -25,4 +25,4 @@ In a session, choose **+ → Open Engineering Studio**. Create or select a Revie
 
 **Before sharing:** authorized readers, including agents, can access saved work. Motion previews aren’t physical tests. The standalone plugin includes example handoffs only and cannot control a printer.
 
-[Review guide & offline demo](docs/reviews.md) · [Scene format & revision history](docs/scenes.md) · [Privacy & security](SECURITY.md) · [AGPL-3.0-only](LICENSE)
+[Review guide & offline demo](docs/reviews.md) · [Scene format & revision history](docs/scenes.md) · [Full motion cycles](docs/cycles.md) · [Privacy & security](SECURITY.md) · [AGPL-3.0-only](LICENSE)

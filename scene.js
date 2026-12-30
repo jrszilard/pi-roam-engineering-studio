@@ -88,9 +88,82 @@ function sceneShape(raw) {
   throw Error(`Unsupported shape kind: ${String(raw.kind)}`);
 }
 
+// Times use percent, to the same 0.1% precision as a saved 3D callout.
+function sceneTimes(list, limit, readTime, label) {
+  if (!Array.isArray(list) || list.length < 2 || list.length > limit) {
+    throw Error(`${label} must contain 2..${limit} entries.`);
+  }
+  let previous = -1;
+  for (const row of list) {
+    const at = readTime(row);
+    if (!Number.isFinite(at) || at < 0 || at > 100 || !Number.isInteger(at * 10) ||
+        at <= previous || (previous < 0 && at !== 0)) {
+      throw Error(`${label}: start at 0 and increase in tenths of a percent through at most 100.`);
+    }
+    previous = at;
+  }
+}
+
+function sceneTrack(rows) {
+  sceneTimes(rows, 128, pair => pair?.[0], 'keyframes');
+  if (rows.at(-1)[0] !== 100) throw Error('Last keyframe must be at 100%.');
+  return rows.map(pair => {
+    if (!Array.isArray(pair) || pair.length !== 2 || !Number.isFinite(pair[1]) || Math.abs(pair[1]) > 10000) {
+      throw Error('Each keyframe must be [percent, mm or degrees] with magnitude at most 10000.');
+    }
+    return [pair[0], sceneRound2(pair[1])];
+  });
+}
+
+function sceneStages(m, ids) {
+  sceneTimes(m.stages, 24, s => s?.at, 'motion.stages');
+  const stages = m.stages.map(s => ({
+    at: s.at, label: sceneText(s.label, 64, 'stage.label'), note: sceneText(s.note ?? '', 180, 'stage.note', true),
+  }));
+  const raw = m.details ?? [];
+  if (!Array.isArray(raw) || raw.length > 3) throw Error('At most three motion details.');
+  const details = raw.map(d => {
+    if (!scenePlain(d) || !['top','side','end'].includes(d.view) ||
+        !Number.isFinite(d.span) || d.span < 0.1 || d.span > 20000) {
+      throw Error('Detail needs a top, side or end view and a positive span.');
+    }
+    const parts = d.parts ?? [...ids];
+    if (!Array.isArray(parts) || !parts.length || parts.length > ids.size ||
+        new Set(parts).size !== parts.length || parts.some(id => !ids.has(id))) {
+      throw Error('Detail parts must be distinct IDs from this scene.');
+    }
+    return { label:sceneText(d.label, 48, 'detail.label'), view:d.view,
+      center:sceneVec3(d.center, 'detail.center'), span:sceneRound2(d.span), parts:[...parts] };
+  });
+  return { stages, details };
+}
+
+// Use the same piecewise-linear joint for rendering, projection, picking and badges.
+function sceneJoint(m, t) {
+  const rows = m.keyframes;
+  if (!rows) return m.kind === 'rotate' ? m.minDeg + (m.maxDeg - m.minDeg) * t : m.min + (m.max - m.min) * t;
+  const time = 100 * t;
+  let lo = 0, hi = rows.length - 1;
+  while (hi > lo + 1) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid][0] <= time) lo = mid;
+    else hi = mid;
+  }
+  const [a,x] = rows[lo], [b,y] = rows[hi];
+  return x + (y - x) * ((time - a) / (b - a));
+}
+
 function scenePartMotion(raw) {
   if (raw == null) return null;
   if (!scenePlain(raw)) throw Error('Invalid part motion.');
+  if (raw.keyframes !== undefined) {
+    const keyframes = sceneTrack(raw.keyframes);
+    const values = keyframes.map(k => k[1]);
+    const min = Math.min(...values), max = Math.max(...values);
+    // Derive the travel envelope rather than trusting a second, possibly stale range.
+    const joint = scenePartMotion({kind:raw.kind, axis:raw.axis, pivot:raw.pivot, min, max, minDeg:min, maxDeg:max});
+    return {...joint, keyframes};
+  }
   if (raw.kind === 'translate') {
     const axis = sceneVec3(raw.axis, 'motion.axis', 10);
     const len = Math.hypot(axis[0], axis[1], axis[2]);
@@ -171,7 +244,8 @@ export function makeScene(input) {
   if (input.motion != null) {
     if (!scenePlain(input.motion)) throw Error('Invalid scene motion descriptor.');
     const min = Number(input.motion.min ?? 0), max = Number(input.motion.max ?? 100);
-    const def = Number(input.motion.default ?? max);
+    const staged = input.motion.stages !== undefined;
+    const def = Number(input.motion.default ?? (staged ? min : max));
     const cycle_s = Number(input.motion.cycle_s ?? 3.2);
     if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(def) || !Number.isFinite(cycle_s) || cycle_s < 0.5 || cycle_s > 30) {
       throw Error('Invalid scene motion range or cycle_s.');
@@ -184,7 +258,13 @@ export function makeScene(input) {
       default: sceneRound2(Math.max(Math.min(min, max), Math.min(Math.max(min, max), def))),
       cycle_s: sceneRound2(cycle_s),
     };
+    if (staged) {
+      if (motion.min !== 0 || motion.max !== 100 || motion.unit !== '%') throw Error('Stages require a 0..100% timeline.');
+      if (!parts.some(p => p.motion)) throw Error("Stages require at least one moving joint.");
+      Object.assign(motion, sceneStages(input.motion, partIds));
+    } else if (input.motion.details !== undefined) throw Error('Close-ups require motion.stages.');
   }
+  if (parts.some(p => p.motion?.keyframes) && !motion?.stages) throw Error('Keyframes require motion.stages.');
   const checks = [];
   if (Array.isArray(input.checks)) {
     if (input.checks.length > 24) throw Error('At most 24 checks per scene.');
@@ -304,10 +384,10 @@ export function sceneLocalToWorld(scene, partId, pt, phase = 1, explode = 0) {
   for (const part of sceneChain(scene, partId)) {
     if (part.motion) {
       if (part.motion.kind === 'translate') {
-        const d = part.motion.min + (part.motion.max - part.motion.min) * t;
+        const d = sceneJoint(part.motion, t);
         cur = [cur[0] + part.motion.axis[0] * d, cur[1] + part.motion.axis[1] * d, cur[2] + part.motion.axis[2] * d];
       } else if (part.motion.kind === 'rotate') {
-        const deg = part.motion.minDeg + (part.motion.maxDeg - part.motion.minDeg) * t;
+        const deg = sceneJoint(part.motion, t);
         cur = sceneRotateAxis(cur, part.motion.pivot, part.motion.axis, (deg * Math.PI) / 180);
       }
     }
@@ -330,10 +410,10 @@ export function sceneWorldToLocal(scene, partId, pt, phase = 1, explode = 0) {
     }
     if (part.motion) {
       if (part.motion.kind === 'translate') {
-        const d = part.motion.min + (part.motion.max - part.motion.min) * t;
+        const d = sceneJoint(part.motion, t);
         cur = [cur[0] - part.motion.axis[0] * d, cur[1] - part.motion.axis[1] * d, cur[2] - part.motion.axis[2] * d];
       } else if (part.motion.kind === 'rotate') {
-        const deg = part.motion.minDeg + (part.motion.maxDeg - part.motion.minDeg) * t;
+        const deg = sceneJoint(part.motion, t);
         cur = sceneRotateAxis(cur, part.motion.pivot, part.motion.axis, (-deg * Math.PI) / 180);
       }
     }
@@ -624,6 +704,38 @@ export function compartmentsToScene(caseItem, mode = 'split') {
 
 export const SCENE_CHAT_PROMPT_EXAMPLE = `Publish a new workshop-scene/1 model into Engineering Studio using publish-scene. Include:
 - fixed housing + moving parts with exact mm boxes/cylinders and translate or rotate motion joints
+- for multi-step motion, show the full forward cycle including pickup, hold, release and reset with named motion.stages, independent joint keyframes and contact close-ups. Show what actually moves the payload.
 - part roles and explode offsets so I can inspect clearances
 - deterministic check cards (pass/warn/fail/unknown)
 Then let me orbit it, play the motion, and click 3D areas to mark up changes.`;
+
+/** Synthetic close-up: the gate lifts independently, then the shuttle goes past it. */
+export function sceneCycleExample() {
+  return {
+    schema:'workshop-scene/1', id:'swing-gate-cycle', title:'Sliding latch · complete cycle',
+    question:'Watch the orange gate and both ends of the green shuttle. When can the gate lower again?',
+    parts:[
+      {id:'track', label:'Track and stop', color:'#51697c', explode:[0,0,-12],
+        boxes:[[0,-14,0,90,14,4],[79,-12,4,85,12,16],[52,10,4,62,14,36]]},
+      {id:'shuttle', label:'Shuttle', color:'#008573', explode:[0,-20,0], boxes:[[24,-8,4,55,8,20]],
+        motion:{kind:'translate',axis:[1,0,0],keyframes:[[0,-20],[18,0],[42,0],[60,24],[68,24],[88,-20],[100,-20]]}},
+      {id:'gate', label:'Pivoting gate', color:'#dc791d', explode:[0,0,18], boxes:[[55,-8,12,59,8,32]],
+        motion:{kind:'rotate',axis:[0,1,0],pivot:[57,0,32],keyframes:[[0,0],[28,0],[42,-75],[88,-75],[100,0]]}},
+      {id:'pin', label:'Axle', color:'#324c68', explode:[0,20,0],
+        shapes:[{kind:'cylinder',axis:'y',center:[57,0,32],radius:1.8,height:28}]},
+    ],
+    motion:{label:'Cycle',cycle_s:12,stages:[
+      {at:0, label:'Approach', note:'The shuttle approaches the closed gate.'},
+      {at:18, label:'Hold', note:'The gate stops the shuttle. Both parts pause.'},
+      {at:28, label:'Lift', note:'The orange gate swings out of the way before the shuttle moves.'},
+      {at:42, label:'Pass', note:'The shuttle moves under the raised gate.'},
+      {at:60, label:'At the stop', note:'Check the far end. The shuttle meets the fixed stop.'},
+      {at:68, label:'Withdraw', note:'The gate stays raised for the entire return.'},
+      {at:88, label:'Reset', note:'Only now can the gate close.'},
+    ],details:[
+      {label:'Gate clearance',view:'side',center:[58,0,22],span:54,parts:['shuttle','gate','pin']},
+      {label:'End stop',view:'side',center:[76,0,12],span:40,parts:['shuttle','track']},
+    ]},
+    checks:[{label:'Motion',value:'Illustrated',status:'unknown',note:'Prescribed positions only. No forces or tolerances evaluated.'}],
+  };
+}

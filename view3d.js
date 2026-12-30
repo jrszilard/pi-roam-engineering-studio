@@ -91,6 +91,72 @@ function v3dShapePolygons(shape) {
   return [];
 }
 
+// Fit the swept envelope, not just the (often identical) start and reset poses.
+// Propagate a local box through each joint, independent of the number of keys.
+function v3dTrackBounds(scene, part, grow) {
+  function extent(points) {
+    const limits = [0,1,2].map(i => {
+      const values = points.map(p => p[i]);
+      return [Math.min(...values), Math.max(...values)];
+    });
+    return limits[0].flatMap(x => limits[1].flatMap(y => limits[2].map(z => [x,y,z])));
+  }
+  let box = extent(part.shapes.flatMap(s => s.bbox || v3dShapePolygons(s).flat()));
+  for (let p = part; p; p = scene.parts.find(a => a.id === p.parent)) {
+    const m = p.motion;
+    if (!m) continue;
+    if (m.kind === 'translate') {
+      box = extent(box.flatMap(v => [m.min, m.max].map(d => v.map((x,i) => x + d * m.axis[i]))));
+    } else {
+      // Intermediate extrema can lie between two angle keys. For each coordinate
+      // evaluate the endpoints and stationary angles of A*cos(t) + B*sin(t).
+      const [lo, hi] = [m.minDeg, m.maxDeg].sort((a,b)=>a-b).map(a => a*Math.PI/180);
+      const xyz = [0,1,2].map(i => box.flatMap(v => {
+        const w = v.map((x,j) => x - m.pivot[j]);
+        const dot = w.reduce((sum,x,j) => sum + x * m.axis[j],0);
+        const j = (i+1)%3, k = (i+2)%3;
+        const a = w[i] - dot*m.axis[i], b = m.axis[j]*w[k] - m.axis[k]*w[j];
+        const center = m.pivot[i] + dot*m.axis[i];
+        const angles = [lo,hi];
+        const root = Math.atan2(b,a);
+        const first = root + Math.ceil((lo-root)/Math.PI)*Math.PI;
+        if (first <= hi) angles.push(first);
+        if (first+Math.PI <= hi) angles.push(first+Math.PI);
+        return angles.map(t => center + a*Math.cos(t) + b*Math.sin(t));
+      }));
+      box = extent([xyz.map(a=>Math.min(...a)), xyz.map(a=>Math.max(...a))]);
+    }
+  }
+  box.forEach(grow);
+}
+
+// These are read-only cutaways. Reuse the actual world polygons from this frame;
+// never re-time an inset or steal pick coordinates from the main canvas.
+function v3dDetail(canvas, d, faces, dpr) {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (!width || !height) return;
+  const ctx = canvas.getContext('2d');
+  if (canvas.width !== Math.round(width*dpr)) canvas.width = Math.round(width*dpr);
+  if (canvas.height !== Math.round(height*dpr)) canvas.height = Math.round(height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  const [u,v,w,sign] = d.view === 'top' ? [0,1,2,1] : d.view === 'side' ? [0,2,1,-1] : [1,2,0,-1];
+  const scale = Math.min(width, 2*height)/d.span;
+  const parts = new Set(d.parts), list = [];
+  for (const f of faces) {
+    if (f.ghost || !parts.has(f.partId)) continue;
+    const depth = sign*f.worldPts.reduce((sum,p) => sum+p[w],0)/f.worldPts.length;
+    list.push({depth, f});
+  }
+  for (const {f} of list.sort((a,b) => a.depth-b.depth)) {
+    ctx.beginPath();
+    for (const p of f.worldPts) ctx.lineTo(width/2+(p[u]-d.center[u])*scale, height/2-(p[v]-d.center[v])*scale);
+    ctx.closePath();
+    ctx.fillStyle = f.fill; ctx.fill();
+    ctx.lineWidth = 0.6; ctx.strokeStyle = 'rgba(25,52,70,0.23)'; ctx.stroke();
+  }
+}
+
 function v3dSceneBounds(scene) {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -99,7 +165,9 @@ function v3dSceneBounds(scene) {
     if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
     if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
   };
-  for (const phase of [0, 1]) {
+  if (scene.motion?.stages) {
+    for (const part of scene.parts) v3dTrackBounds(scene, part, grow);
+  } else for (const phase of [0, 1]) {
     for (const part of scene.parts) {
       for (const sh of part.shapes) {
         if (sh.kind === 'mesh' && Array.isArray(sh.bbox)) {
@@ -178,6 +246,17 @@ export function createScene3D(container, callbacks = {}) {
       <button type="button" data-cam="expand" aria-pressed="false" aria-label="Expand 3D viewport" title="Toggle large 3D viewport">⤢</button>
     </div>
     <div class="es-3d-hud" data-3d="hud" hidden></div>
+    <div class="es-cycle-details" data-3d="details" hidden></div>
+    <div class="es-cycle" data-3d="cycle" hidden>
+      <div class="es-cycle-row">
+        <button type="button" data-3d="prev" aria-label="Previous stage" title="Previous stage">◀</button>
+        <select data-3d="stage" aria-label="Motion stage"></select>
+        <button type="button" data-3d="next" aria-label="Next stage" title="Next stage">▶</button>
+        <select data-3d="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <label><input type="checkbox" data-3d="loop"> Loop</label>
+      </div>
+      <div class="es-cycle-note" data-3d="note"></div>
+    </div>
     <div class="es-3d-motion" data-3d="motionBar">
       <button type="button" class="es-3d-play" data-3d="play" aria-pressed="false" title="Play or pause assembly motion">▶ Play motion</button>
       <label class="es-3d-scrub"><span data-3d="motionLabel">Stroke</span>
@@ -233,11 +312,86 @@ export function createScene3D(container, callbacks = {}) {
   let lastProjectedBadges = [];
   let dynamicBuilder = null; // optional (phase) => scene override (e.g. caddy COM updates live!)
 
+  const control = key => container.querySelector(`[data-3d="${key}"]`);
+  const cycle = control('cycle'), details = control('details'), stage = control('stage');
+  const speed = control('speed'), loop = control('loop'), note = control('note');
+  let timeline = null, detailPanels = [];
+
+  function bindTimeline(shown) {
+    const m = shown.motion;
+    const next = m?.stages ? m : null;
+    if (timeline === next) return;
+    timeline = next;
+    stage.replaceChildren(); details.replaceChildren(); detailPanels = [];
+    container.classList.toggle('has-cycle', !!timeline);
+    cycle.hidden = !timeline;
+    phaseInput.step = timeline ? '0.1' : '1';
+    loop.checked = false;
+    if (!timeline) { details.hidden = true; return; }
+    // A failure demonstration must not jump from a jam to the initial pose.
+    loop.disabled = shown.parts.some(p => {
+      const j = p.motion;
+      if (!j) return false;
+      if (j.keyframes) return j.keyframes[0][1] !== j.keyframes.at(-1)[1];
+      return j.kind === 'rotate' ? j.minDeg !== j.maxDeg : j.min !== j.max;
+    });
+    loop.title = loop.disabled ? 'Loop requires identical start and end positions.' : 'Repeat forward from reset';
+    m.stages.forEach((s,i) => {
+      const option = document.createElement('option');
+      option.value = String(i); option.textContent = `${i+1}/${m.stages.length} · ${s.label}`;
+      stage.append(option);
+    });
+    for (const d of m.details) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.title = `${d.view} · Enlarge or restore detail`;
+      btn.setAttribute('aria-pressed','false');
+      const label = document.createElement('span'); label.textContent = d.label;
+      const panel = document.createElement('canvas');
+      btn.append(label,panel);
+      btn.onclick = () => {
+        const expand = btn.getAttribute('aria-pressed') !== 'true';
+        for (const child of details.children) {
+          child.hidden = expand && child !== btn;
+          child.setAttribute('aria-pressed',String(expand && child === btn));
+        }
+        render();
+      };
+      details.append(btn); detailPanels.push({panel,d});
+    }
+  }
+
+  function stageIndex() {
+    return timeline.stages.findLastIndex(s => s.at <= phase * 100 + 1e-8);
+  }
+
+  function seekStage(index) {
+    if (!timeline) return;
+    playing = false;
+    phase = (timeline.stages[Math.max(0,index)]?.at ?? 100) / 100;
+    updateMotionUI(); render();
+  }
+  stage.addEventListener('change', () => seekStage(Number(stage.value)));
+  control('prev').onclick = () => {
+    const i = stageIndex();
+    seekStage(phase * 100 > timeline.stages[i].at + 1e-8 ? i : i - 1);
+  };
+  control('next').onclick = () => seekStage(stageIndex() + 1);
+
   function updateMotionUI() {
     if (!scene) return;
     const shown = displayed();
     const m = shown.motion;
     const hasMotion = Boolean(m && shown.parts.some(p => p.motion));
+    bindTimeline(shown);
+    details.hidden = !detailPanels.length || comparison === 'overlay';
+    if (timeline) {
+      const index = stageIndex();
+      stage.value = String(index);
+      const current = timeline.stages[index];
+      if (note.textContent !== current.note) note.textContent = current.note;
+      control('prev').disabled = phase <= 0;
+      control('next').disabled = phase >= 1;
+    }
     playBtn.hidden = !hasMotion;
     phaseInput.parentElement.hidden = !hasMotion;
     const hasExplode = shown.parts.some(p => p.explode && (p.explode[0] || p.explode[1] || p.explode[2]));
@@ -248,9 +402,10 @@ export function createScene3D(container, callbacks = {}) {
       const val = m.min + (m.max - m.min) * phase;
       const fmt = Math.abs(m.max - m.min) <= 10 ? val.toFixed(1) : Math.round(val);
       motionVal.textContent = m.unit === '%' ? `${Math.round(phase * 100)}%` : `${fmt} / ${m.max} ${m.unit}`;
-      phaseInput.value = String(Math.round(phase * 100));
+      if (timeline) motionVal.textContent = `${Number((phase*100).toFixed(1))}%`;
+      phaseInput.value = timeline ? (phase * 100).toFixed(1) : String(Math.round(phase * 100));
     }
-    playBtn.textContent = playing ? '⏸ Pause' : '▶ Play motion';
+    playBtn.textContent = playing ? '⏸ Pause' : timeline ? (phase >= 1 ? '↻ Replay' : '▶ Play') : '▶ Play motion';
     playBtn.setAttribute('aria-pressed', String(playing));
     explodeBtn.setAttribute('aria-pressed', String(explodeTarget > 0.5));
     explodeBtn.textContent = explodeTarget > 0.5 ? 'Assemble' : 'Explode';
@@ -478,6 +633,10 @@ export function createScene3D(container, callbacks = {}) {
       ctx.stroke();
     }
 
+    if (!details.hidden) {
+      for (const {panel,d} of detailPanels) v3dDetail(panel,d,projected,dpr);
+    }
+
     // Markers (e.g., COM plumb line, pivot points)
     ctx.save();
     for (const mk of shown.markers || []) {
@@ -595,12 +754,20 @@ export function createScene3D(container, callbacks = {}) {
     const dt = lastTick ? Math.min(0.08, (ts - lastTick) / 1000) : 0.016;
     lastTick = ts;
     if (playing && displayed()?.motion) {
-      const period = Math.max(1.2, displayed().motion.cycle_s || 3.2);
-      animClock = (animClock + dt) % (period * 2);
-      // Smooth ping-pong with short dwell at endpoints
-      const half = animClock <= period ? animClock / period : 2 - animClock / period;
-      const clamped = Math.max(0, Math.min(1, (half - 0.12) / 0.76));
-      phase = 0.5 - 0.5 * Math.cos(clamped * Math.PI);
+      if (timeline) {
+        phase += dt * Number(speed.value) / timeline.cycle_s;
+        if (phase >= 1) {
+          if (loop.checked && !loop.disabled) phase %= 1;
+          else { phase = 1; playing = false; }
+        }
+      } else {
+        const period = Math.max(1.2, displayed().motion.cycle_s || 3.2);
+        animClock = (animClock + dt) % (period * 2);
+        // Smooth ping-pong with short dwell at endpoints
+        const half = animClock <= period ? animClock / period : 2 - animClock / period;
+        const clamped = Math.max(0, Math.min(1, (half - 0.12) / 0.76));
+        phase = 0.5 - 0.5 * Math.cos(clamped * Math.PI);
+      }
       updateMotionUI();
     }
     if (Math.abs(explode - explodeTarget) >= 0.005) {
@@ -666,6 +833,7 @@ export function createScene3D(container, callbacks = {}) {
     playing = !playing;
     if (playing) {
       const period = Math.max(1.2, displayed()?.motion?.cycle_s || 3.2);
+      if (timeline && phase >= 1) { phase = 0; render(); }
       animClock = phase * period;
       ensureAnim();
     }
@@ -907,6 +1075,7 @@ export function createScene3D(container, callbacks = {}) {
     pose: () => ({cam:{...cam}, bounds, phase, explode, explodeTarget, activePreset}),
     restorePose(pose) {
       if (!pose) return;
+      stopAnim();
       ({bounds, phase, explode, explodeTarget, activePreset} = pose);
       cam = {...pose.cam};
       syncCamera();
@@ -914,6 +1083,7 @@ export function createScene3D(container, callbacks = {}) {
       if (explode !== explodeTarget) ensureAnim();
     },
     compare(mode, prior, delta) {
+      const previousMotion = displayed()?.motion;
       comparison = prior ? mode : 'current';
       reference = prior;
       canvas.dataset.comparison = comparison;
@@ -923,7 +1093,7 @@ export function createScene3D(container, callbacks = {}) {
       boxDrag = orbitDrag = panDrag = hoveredHit = null;
       hud.hidden = true;
       if (comparison !== 'current') { markupMode = false; canvas.dataset.markup = 'false'; }
-      if (!displayed()?.motion) stopAnim();
+      if (!displayed()?.motion || previousMotion !== displayed().motion) stopAnim();
       updateMotionUI(); renderPartsBar(); render();
     },
     /** Backward-compatible adapter for sliding caddy packet updates */

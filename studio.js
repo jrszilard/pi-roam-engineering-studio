@@ -8,7 +8,7 @@ import { noteRow, openComparison } from './notebook.js';
 import { makePin, inspectPin, questionText } from './review.js';
 import { MAX_MARKUPS, inspectMarkup, makeMarkup, markupRow } from './markup.js';
 import { explorer } from './catalog.js';
-import { caddyToScene, SCENE_CHAT_PROMPT_EXAMPLE } from './scene.js';
+import { caddyToScene, sceneCycleExample, SCENE_CHAT_PROMPT_EXAMPLE } from './scene.js';
 import { parseStlBytes, stlItemsToScene } from './stl.js';
 import { createScene3D } from './view3d.js';
 import { renderGuideExplorer, renderCompartmentsExplorer } from './explorer.js';
@@ -1008,51 +1008,12 @@ export function mount(root, {reviewId = null, station = undefined, lastDesign, l
     }
     else if (key==='loadDemoScene') {
       if (!publishScene) throw Error('Read only: cannot add scenes.');
-      const demo = {
-        schema: 'workshop-scene/1',
-        id: 'slider-latch-demo',
-        title: 'Coupled Slider Latch',
-        revision: 'r1',
-        question: 'Does the pivoting catch clear the guide rib during the 24 mm slide stroke?',
-        units: 'mm',
-        parts: [
-          {
-            id: 'track', label: 'Guide track', role: 'Fixed shelf base with front stop rib', color: '#475569',
-            explode: [0, 0, -18], motion: null,
-            boxes: [[0, -24, 0, 96, 24, 10], [0, -24, 10, 96, -18, 22], [0, 18, 10, 96, 24, 22], [86, -18, 10, 96, 18, 18]],
-          },
-          {
-            id: 'carriage', label: 'Sliding carriage', role: 'Translates 0..24 mm along +X track', color: '#0d7368',
-            explode: [0, 0, 14], motion: { kind: 'translate', axis: [1, 0, 0], min: 0, max: 24 },
-            boxes: [[10, -16, 11, 58, 16, 26], [58, -8, 16, 66, 8, 24]],
-          },
-          {
-            id: 'pin', label: 'Hinge pin', role: 'Pivot axle mounted inside carriage', color: '#94a3b8',
-            parent: 'carriage', explode: [0, 22, 22], motion: null,
-            shapes: [{ kind: 'cylinder', center: [44, 0, 29], radius: 3.5, height: 30, axis: 'y', segments: 14 }],
-          },
-          {
-            id: 'catch', label: 'Pivoting catch', role: 'Rides on carriage and lifts 28° to clear front rib', color: '#d97706',
-            parent: 'carriage', explode: [0, 0, 34],
-            motion: { kind: 'rotate', pivot: [44, 0, 29], axis: [0, 1, 0], minDeg: 0, maxDeg: -28 },
-            boxes: [[22, -10, 27, 64, 10, 35], [56, -10, 20, 64, 10, 27]],
-          },
-        ],
-        motion: { label: 'Release stroke', unit: 'mm', min: 0, max: 24, default: 24, cycle_s: 3.0 },
-        checks: [
-          { label: 'Stop clearance at 24 mm', value: '1.2 mm', status: 'pass', note: 'Illustrative demo — verify in Python CAD' },
-          { label: 'Side wall running gap', value: '0.35 mm', status: 'warn', note: 'Confirm PETG shrinkage on test coupon' },
-          { label: 'Bench retention test', value: 'Not run', status: 'unknown', note: 'Report test results in chat' },
-        ],
-        forces: [{ label: 'Finger push 3 N', origin: [66, 0, 20], vector: [18, 0, 0], color: '#d95d16', attachTo: 'carriage' }],
-        markers: [{ label: 'Catch nose', pos: [60, 0, 20], plumbToZ: 10, color: '#d97706', attachTo: 'catch' }],
-        source: { kind: 'chat', ref: 'workshop-scene/1 interactive demo' },
-      };
+      const demo = sceneCycleExample();
       const id = await publishScene(JSON.stringify(demo));
       modal.close();
       renderProductBar();
       switchProduct('scene', book.latest.get(id)?.key || id);
-      notify('Loaded sample moving latch — click Play motion or Markup 3D!');
+      notify('Press Play to follow the cycle, or choose a stage to inspect.');
       return;
     }
     else if (key==='saveMarkup') {
